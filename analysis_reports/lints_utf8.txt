@@ -1,0 +1,27 @@
+﻿Analyzing 3 items...                                            
+
+   info - Parameter 'key' could be a super parameter - lib\features\admin\presentation\pages\admin_dashboard_page.dart:71:9 - use_super_parameters
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\admin\presentation\pages\admin_dashboard_page.dart:748:65 - deprecated_member_use
+warning - The declaration '_buildSantriInfo' isn't referenced - lib\features\admin\presentation\pages\admin_dashboard_page.dart:1298:10 - unused_element
+warning - The declaration '_buildMentorDropdown' isn't referenced - lib\features\admin\presentation\pages\admin_dashboard_page.dart:1343:10 - unused_element
+   info - Unnecessary use of 'toList' in a spread - lib\features\admin\presentation\pages\admin_dashboard_page.dart:1401:16 - unnecessary_to_list_in_spreads
+   info - Statements in a for should be enclosed in a block - lib\features\admin\presentation\widgets\admin_common_widgets.dart:215:43 - curly_braces_in_flow_control_structures
+
+flutter : 6 issues found. 
+(ran in 2.5s)
+At line:1 char:1
++ flutter analyze lib\feat
+ures\admin\presentation\wi
+dgets\admin_common_ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo        
+      : NotSpecified: (6  
+   issues found. (ran i   
+ n 2.5s):String) [], R    
+emoteException
+    + FullyQualifiedError 
+   Id : NativeCommandErr  
+  or
+ 

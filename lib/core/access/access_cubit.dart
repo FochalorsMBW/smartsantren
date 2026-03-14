@@ -1,19 +1,17 @@
+import 'dart:convert';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../services/secure_storage_service.dart';
 
 class AccessState {
-  // Mentor Permissions
+  // ... (existing fields)
   final bool mentorCanEditSantri;
   final bool mentorCanDeleteSantri;
   final bool mentorCanInputSetoran;
   final bool mentorCanTransferSantri;
   final bool mentorCanViewFinancials;
-
-  // Santri Permissions
   final bool santriCanEditProfile;
   final bool santriCanInputTadarus;
   final bool santriCanInputSholat;
-
-  // Admin/Global Permissions
   final bool adminCanExportData;
   final bool adminCanResetPasswords;
   final bool adminCanManageAnnouncements;
@@ -35,6 +33,42 @@ class AccessState {
     this.auditLogEnabled = true,
     this.maintenanceMode = false,
   });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'mentorCanEditSantri': mentorCanEditSantri,
+      'mentorCanDeleteSantri': mentorCanDeleteSantri,
+      'mentorCanInputSetoran': mentorCanInputSetoran,
+      'mentorCanTransferSantri': mentorCanTransferSantri,
+      'mentorCanViewFinancials': mentorCanViewFinancials,
+      'santriCanEditProfile': santriCanEditProfile,
+      'santriCanInputTadarus': santriCanInputTadarus,
+      'santriCanInputSholat': santriCanInputSholat,
+      'adminCanExportData': adminCanExportData,
+      'adminCanResetPasswords': adminCanResetPasswords,
+      'adminCanManageAnnouncements': adminCanManageAnnouncements,
+      'auditLogEnabled': auditLogEnabled,
+      'maintenanceMode': maintenanceMode,
+    };
+  }
+
+  factory AccessState.fromMap(Map<String, dynamic> map) {
+    return AccessState(
+      mentorCanEditSantri: map['mentorCanEditSantri'] ?? true,
+      mentorCanDeleteSantri: map['mentorCanDeleteSantri'] ?? false,
+      mentorCanInputSetoran: map['mentorCanInputSetoran'] ?? true,
+      mentorCanTransferSantri: map['mentorCanTransferSantri'] ?? false,
+      mentorCanViewFinancials: map['mentorCanViewFinancials'] ?? false,
+      santriCanEditProfile: map['santriCanEditProfile'] ?? true,
+      santriCanInputTadarus: map['santriCanInputTadarus'] ?? true,
+      santriCanInputSholat: map['santriCanInputSholat'] ?? true,
+      adminCanExportData: map['adminCanExportData'] ?? true,
+      adminCanResetPasswords: map['adminCanResetPasswords'] ?? true,
+      adminCanManageAnnouncements: map['adminCanManageAnnouncements'] ?? true,
+      auditLogEnabled: map['auditLogEnabled'] ?? true,
+      maintenanceMode: map['maintenanceMode'] ?? false,
+    );
+  }
 
   AccessState copyWith({
     bool? mentorCanEditSantri,
@@ -70,49 +104,69 @@ class AccessState {
 }
 
 class AccessCubit extends Cubit<AccessState> {
-  AccessCubit() : super(const AccessState());
+  final SecureStorageService _storage;
+
+  AccessCubit(this._storage) : super(const AccessState());
+
+  Future<void> init() async {
+    final saved = await _storage.getAccessState();
+    if (saved != null) {
+      try {
+        final decoded = json.decode(saved);
+        emit(AccessState.fromMap(decoded));
+      } catch (e) {
+        // Fallback if data is corrupted
+      }
+    }
+  }
 
   void togglePermission(String key, bool value) {
+    AccessState newState;
     switch (key) {
       case 'mentorCanEditSantri':
-        emit(state.copyWith(mentorCanEditSantri: value));
+        newState = state.copyWith(mentorCanEditSantri: value);
         break;
       case 'mentorCanDeleteSantri':
-        emit(state.copyWith(mentorCanDeleteSantri: value));
+        newState = state.copyWith(mentorCanDeleteSantri: value);
         break;
       case 'mentorCanInputSetoran':
-        emit(state.copyWith(mentorCanInputSetoran: value));
+        newState = state.copyWith(mentorCanInputSetoran: value);
         break;
       case 'mentorCanTransferSantri':
-        emit(state.copyWith(mentorCanTransferSantri: value));
+        newState = state.copyWith(mentorCanTransferSantri: value);
         break;
       case 'mentorCanViewFinancials':
-        emit(state.copyWith(mentorCanViewFinancials: value));
+        newState = state.copyWith(mentorCanViewFinancials: value);
         break;
       case 'santriCanEditProfile':
-        emit(state.copyWith(santriCanEditProfile: value));
+        newState = state.copyWith(santriCanEditProfile: value);
         break;
       case 'santriCanInputTadarus':
-        emit(state.copyWith(santriCanInputTadarus: value));
+        newState = state.copyWith(santriCanInputTadarus: value);
         break;
       case 'santriCanInputSholat':
-        emit(state.copyWith(santriCanInputSholat: value));
+        newState = state.copyWith(santriCanInputSholat: value);
         break;
       case 'adminCanExportData':
-        emit(state.copyWith(adminCanExportData: value));
+        newState = state.copyWith(adminCanExportData: value);
         break;
       case 'adminCanResetPasswords':
-        emit(state.copyWith(adminCanResetPasswords: value));
+        newState = state.copyWith(adminCanResetPasswords: value);
         break;
       case 'adminCanManageAnnouncements':
-        emit(state.copyWith(adminCanManageAnnouncements: value));
+        newState = state.copyWith(adminCanManageAnnouncements: value);
         break;
       case 'auditLogEnabled':
-        emit(state.copyWith(auditLogEnabled: value));
+        newState = state.copyWith(auditLogEnabled: value);
         break;
       case 'maintenanceMode':
-        emit(state.copyWith(maintenanceMode: value));
+        newState = state.copyWith(maintenanceMode: value);
         break;
+      default:
+        return;
     }
+
+    emit(newState);
+    _storage.saveAccessState(json.encode(newState.toMap()));
   }
 }

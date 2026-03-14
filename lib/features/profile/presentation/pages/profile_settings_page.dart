@@ -72,84 +72,162 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
         slivers: [
           // Glassmorphism App Bar
           SliverAppBar(
-            expandedHeight: 200,
+            expandedHeight: 220,
             pinned: true,
-            backgroundColor: deepGreen.withValues(alpha: 0.75),
-            foregroundColor: Colors.white,
-            flexibleSpace: Stack(
-              children: [
-                // Blur background
-                Positioned.fill(
-                  child: ClipRect(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            deepGreen.withValues(alpha: 0.9),
-                            const Color(0xFF2E7D32).withValues(alpha: 0.8),
-                          ],
-                        ),
+            stretch: true,
+            backgroundColor: deepGreen,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              onPressed: () => Navigator.pop(context),
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              collapseMode: CollapseMode.pin,
+              centerTitle: true,
+              title: LayoutBuilder(
+                builder: (context, constraints) {
+                  final double expandedHeight = 220.0;
+                  final double collapsedHeight =
+                      kToolbarHeight + MediaQuery.of(context).padding.top;
+                  final double currentHeight = constraints.maxHeight;
+                  final double opacity =
+                      ((currentHeight - collapsedHeight) /
+                          (expandedHeight - collapsedHeight))
+                      .clamp(0.0, 1.0);
+
+                  return AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: opacity < 0.2 ? 1.0 : 0.0,
+                    child: Text(
+                      'Profil',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        color: Colors.white,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              background: Stack(
+                children: [
+                  // ── Premium Mesh Background ──
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [deepGreen, const Color(0xFF2E7D32)],
                       ),
                     ),
                   ),
-                ),
-                // Avatar and Name
-                FlexibleSpaceBar(
-                  collapseMode: CollapseMode.pin,
-                  background: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(height: 40),
-                      Stack(
-                        alignment: Alignment.bottomRight,
-                        children: [
-                          CircleAvatar(
-                            radius: 48,
-                            backgroundColor: Colors.white.withValues(
-                              alpha: 0.2,
-                            ),
-                            backgroundImage: NetworkImage(
-                              'https://ui-avatars.com/api/?name=${Uri.encodeComponent(_userName)}&size=200&background=1B5E20&color=fff',
-                            ),
-                          ),
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor:
-                                isDark ? Colors.greenAccent : Colors.white,
-                            child: Icon(
-                              Icons.camera_alt,
-                              size: 16,
-                              color: isDark ? Colors.black : deepGreen,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _userName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        '$_userRole • SmartSantren',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+                  // Animated or Static Mesh Blobs for depth
+                  Positioned(
+                    top: -40,
+                    right: -20,
+                    child: CircleAvatar(
+                      radius: 80,
+                      backgroundColor: Colors.white.withValues(alpha: 0.05),
+                    ),
                   ),
-                  title: const Text(
-                    'Profil',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  // User Info Layer
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final double expandedHeight = 220.0;
+                      final double collapsedHeight =
+                          kToolbarHeight + MediaQuery.of(context).padding.top;
+                      final double currentHeight = constraints.maxHeight;
+                      final double opacity =
+                          ((currentHeight - collapsedHeight) /
+                              (expandedHeight - collapsedHeight))
+                          .clamp(0.0, 1.0);
+
+                      return Opacity(
+                        opacity: opacity,
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const SizedBox(height: 40),
+                              Stack(
+                                alignment: Alignment.bottomRight,
+                                children: [
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white24,
+                                        width: 3,
+                                      ),
+                                    ),
+                                    child: CircleAvatar(
+                                      radius: 44,
+                                      backgroundColor: Colors.green.shade900,
+                                      backgroundImage: NetworkImage(
+                                        'https://ui-avatars.com/api/?name=${Uri.encodeComponent(_userName)}&size=200&background=1B5E20&color=fff',
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          isDark
+                                              ? Colors.greenAccent
+                                              : Colors.white,
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black26,
+                                          blurRadius: 4,
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      Icons.camera_alt,
+                                      size: 14,
+                                      color: isDark ? Colors.black : deepGreen,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                _userName,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '$_userRole • SmartSantren',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white70,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
 
@@ -438,20 +516,21 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
     return SizedBox(
       width: double.infinity,
       child: SegmentedButton<ThemeMode>(
+        showSelectedIcon: false,
         segments: const [
           ButtonSegment(
             value: ThemeMode.light,
-            icon: Icon(Icons.light_mode, size: 16),
+            icon: Icon(Icons.light_mode, size: 14),
             label: Text('Terang'),
           ),
           ButtonSegment(
             value: ThemeMode.dark,
-            icon: Icon(Icons.dark_mode, size: 16),
+            icon: Icon(Icons.dark_mode, size: 14),
             label: Text('Gelap'),
           ),
           ButtonSegment(
             value: ThemeMode.system,
-            icon: Icon(Icons.smartphone, size: 16),
+            icon: Icon(Icons.smartphone, size: 14),
             label: Text('Sistem'),
           ),
         ],
@@ -471,6 +550,9 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
           }
         },
         style: ButtonStyle(
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 4),
+          ),
           backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
             if (states.contains(WidgetState.selected)) {
               return isDark ? Colors.greenAccent : deepGreen;
@@ -485,7 +567,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
           }),
           textStyle: WidgetStatePropertyAll(
             GoogleFonts.plusJakartaSans(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
           ),

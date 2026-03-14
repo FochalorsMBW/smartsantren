@@ -17,6 +17,7 @@ class SolariumCard extends StatelessWidget {
   final bool useRepaintBoundary;
   final double? width;
   final double? height;
+  final BoxConstraints? constraints;
 
   const SolariumCard({
     Key? key,
@@ -33,6 +34,7 @@ class SolariumCard extends StatelessWidget {
     this.useRepaintBoundary = false,
     this.width,
     this.height,
+    this.constraints,
   }) : super(key: key);
 
   @override
@@ -43,27 +45,27 @@ class SolariumCard extends StatelessWidget {
     final defaultTint =
         isDark
             ? Colors.white.withValues(alpha: 0.07)
-            : Colors.white.withValues(alpha: 0.65);
+            : Colors.white.withValues(alpha: 0.75); // Slightly more solid in light mode
 
     final borderColor =
         isDark
             ? Colors.white.withValues(alpha: 0.12)
-            : Colors.white.withValues(alpha: 0.6);
+            : Colors.black.withValues(alpha: 0.06); // Darker tint for definition
 
     final defaultShadows =
         isDark
             ? <BoxShadow>[]
             : [
+              // Premium multi-layer shadow for depth
               BoxShadow(
-                color: isDark
-                    ? Colors.transparent
-                    : Colors.black.withValues(alpha: 0.03),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+                spreadRadius: -2,
               ),
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 12,
+                blurRadius: 10,
                 offset: const Offset(0, 2),
               ),
             ];
@@ -75,11 +77,12 @@ class SolariumCard extends StatelessWidget {
             ? defaultTint
             : (isDark
                 ? const Color(0xFF1A1A1A).withValues(alpha: 0.75)
-                : Colors.white.withValues(alpha: 0.9)));
+                : Colors.white.withValues(alpha: 0.92)));
 
     final cardContent = Container(
       width: width,
       height: height,
+      constraints: constraints,
       padding: padding,
       decoration: BoxDecoration(
         color: effectiveTint,
@@ -140,16 +143,16 @@ class SolariumSurface extends StatelessWidget {
           color:
               isDark
                   ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.05),
+                  : Colors.black.withValues(alpha: 0.08), // Stronger border
         ),
         boxShadow:
             isDark
                 ? []
                 : [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                    color: Colors.black.withValues(alpha: 0.06), // Deeper shadow
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
                 ],
       ),

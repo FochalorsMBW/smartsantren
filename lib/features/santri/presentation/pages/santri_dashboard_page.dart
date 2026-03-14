@@ -130,140 +130,158 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
 
             // ── Main Content ──
             Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  SliverAppBar(
-                    pinned: true,
-                    expandedHeight: 280,
-                    backgroundColor: Colors.transparent,
-                    foregroundColor: Colors.white,
-                    automaticallyImplyLeading: false,
-                    leading: null,
-                    actions: [
-                      Builder(
-                        builder: (btnCtx) {
-                          return IconButton(
-                            icon: Icon(
-                              isDark ? Icons.light_mode : Icons.dark_mode,
-                              color: Colors.white,
-                            ),
-                            onPressed: () async {
-                              // Trigger reveal from top-right corner as requested
-                              final revealState = SolariumThemeReveal.of(
-                                btnCtx,
-                              );
-                              if (revealState != null) {
-                                final size = MediaQuery.of(btnCtx).size;
-                                await revealState.reveal(
-                                  from: Offset(size.width, 0),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 500),
+                switchInCurve: Curves.easeOutQuart,
+                switchOutCurve: Curves.easeInQuart,
+                transitionBuilder: (child, animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0.02, 0),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                child: CustomScrollView(
+                  key: ValueKey(_currentIndex),
+                  slivers: [
+                    SliverAppBar(
+                      pinned: true,
+                      expandedHeight: 280,
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      automaticallyImplyLeading: false,
+                      leading: null,
+                      actions: [
+                        Builder(
+                          builder: (btnCtx) {
+                            return IconButton(
+                              icon: Icon(
+                                isDark ? Icons.light_mode : Icons.dark_mode,
+                                color: Colors.white,
+                              ),
+                              onPressed: () async {
+                                // Trigger reveal from top-right corner as requested
+                                final revealState = SolariumThemeReveal.of(
+                                  btnCtx,
                                 );
-                              }
+                                if (revealState != null) {
+                                  final size = MediaQuery.of(btnCtx).size;
+                                  await revealState.reveal(
+                                    from: Offset(size.width, 0),
+                                  );
+                                }
 
-                              if (btnCtx.mounted) {
-                                btnCtx.read<ThemeCubit>().setTheme(
-                                  isDark ? ThemeMode.light : ThemeMode.dark,
-                                );
-                              }
-                            },
-                          );
-                        },
-                      ),
-                      PopupMenuButton<String>(
-                        offset: const Offset(0, 50),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                                if (btnCtx.mounted) {
+                                  btnCtx.read<ThemeCubit>().setTheme(
+                                    isDark ? ThemeMode.light : ThemeMode.dark,
+                                  );
+                                }
+                              },
+                            );
+                          },
                         ),
-                        onSelected: (value) {
-                          if (value == 'logout') {
-                            showDialog(
-                              context: context,
-                              builder:
-                                  (dCtx) => LogoutConfirmationDialog(
-                                    onConfirm: () => context.read<AuthCubit>().logout(),
-                                  ),
-                            );
-                          }
-                          if (value == 'profile' || value == 'settings') {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ProfileSettingsPage(),
-                              ),
-                            );
-                          }
-                        },
-                        itemBuilder:
-                            (ctx) => [
-                              PopupMenuItem(
-                                value: 'profile',
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.person_outline,
-                                      size: 20,
-                                      color: accentColor,
+                        PopupMenuButton<String>(
+                          offset: const Offset(0, 50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          onSelected: (value) {
+                            if (value == 'logout') {
+                              showDialog(
+                                context: context,
+                                builder:
+                                    (dCtx) => LogoutConfirmationDialog(
+                                      onConfirm: () => context.read<AuthCubit>().logout(),
                                     ),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      'Profil Saya',
-                                      style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                                    ),
-                                  ],
+                              );
+                            }
+                            if (value == 'profile' || value == 'settings') {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ProfileSettingsPage(),
                                 ),
-                              ),
-                              const PopupMenuDivider(),
-                              PopupMenuItem(
-                                value: 'logout',
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.logout_rounded,
-                                      size: 20,
-                                      color: Colors.redAccent,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      'Log Out',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 14,
+                              );
+                            }
+                          },
+                          itemBuilder:
+                              (ctx) => [
+                                PopupMenuItem(
+                                  value: 'profile',
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.person_outline,
+                                        size: 20,
+                                        color: accentColor,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Text(
+                                        'Profil Saya',
+                                        style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuDivider(),
+                                PopupMenuItem(
+                                  value: 'logout',
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.logout_rounded,
+                                        size: 20,
                                         color: Colors.redAccent,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 12),
+                                      Text(
+                                        'Log Out',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 14,
+                                          color: Colors.redAccent,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                              ],
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 12),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white24, width: 2),
+                            ),
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundImage: NetworkImage(
+                                'https://ui-avatars.com/api/?name=${santri.name}&background=1B5E20&color=fff',
                               ),
-                            ],
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 12),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white24, width: 2),
-                          ),
-                          child: CircleAvatar(
-                            radius: 16,
-                            backgroundImage: NetworkImage(
-                              'https://ui-avatars.com/api/?name=${santri.name}&background=1B5E20&color=fff',
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                    flexibleSpace: FlexibleSpaceBar(
-                      collapseMode: CollapseMode.pin,
-                      background: _buildHeroHeader(
-                        context,
-                        isDark,
-                        deepGreen,
-                        accentColor,
-                        santri,
+                      ],
+                      flexibleSpace: FlexibleSpaceBar(
+                        collapseMode: CollapseMode.pin,
+                        background: _buildHeroHeader(
+                          context,
+                          isDark,
+                          deepGreen,
+                          accentColor,
+                          santri,
+                        ),
                       ),
                     ),
-                  ),
-                  if (_currentIndex == 0) ..._buildSliverHafalan(context, isDark, accentColor, santri),
-                  if (_currentIndex == 1) ..._buildSliverTadarus(context, isDark, accentColor, santri),
-                  if (_currentIndex == 2) ..._buildSliverSholat(context, isDark, accentColor, santri),
-                  const SliverPadding(padding: EdgeInsets.only(bottom: 150)),
-                ],
+                    if (_currentIndex == 0) ..._buildSliverHafalan(context, isDark, accentColor, santri),
+                    if (_currentIndex == 1) ..._buildSliverTadarus(context, isDark, accentColor, santri),
+                    if (_currentIndex == 2) ..._buildSliverSholat(context, isDark, accentColor, santri),
+                    const SliverPadding(padding: EdgeInsets.only(bottom: 150)),
+                  ],
+                ),
               ),
             ),
           ],

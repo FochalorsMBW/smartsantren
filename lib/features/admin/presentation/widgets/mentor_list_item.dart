@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../../core/widgets/solarium_card.dart';
 import '../../../../core/widgets/solarium_toast.dart';
+import '../../../../core/widgets/solarium_destructive_dialog.dart';
 import 'admin_common_widgets.dart';
 
 class MentorListItem extends StatelessWidget {
@@ -321,38 +322,19 @@ class MentorListItem extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context) {
-    showDialog(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: Text('Hapus "${mentor.name}"?'),
-            content: const Text(
-              'Tindakan ini akan menghapus akun mentor secara permanen.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  onDelete?.call();
-                  HapticFeedback.mediumImpact();
-                  SolariumToast.showSuccess(
-                    context,
-                    'Mentor telah dihapus',
-                    fromTop: true,
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Hapus'),
-              ),
-            ],
-          ),
+    SolariumDestructiveDialog.show(
+      context,
+      title: 'Hapus "${mentor.name}"?',
+      content: 'Tindakan ini akan menghapus akun mentor secara permanen.',
+      onConfirm: () {
+        onDelete?.call();
+        HapticFeedback.mediumImpact();
+        SolariumToast.showSuccess(
+          context,
+          'Mentor telah dihapus',
+          fromTop: true,
+        );
+      },
     );
   }
 }

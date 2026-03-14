@@ -10,6 +10,19 @@ class SecureStorageService {
       );
 
   /// Key definitions
+  static const String _keyAccessSettings = 'access_settings';
+
+  /// Save Access Settings (JSON string)
+  Future<void> saveAccessState(String json) async {
+    await _storage.write(key: _keyAccessSettings, value: json);
+  }
+
+  /// Get Access Settings
+  Future<String?> getAccessState() async {
+    return await _storage.read(key: _keyAccessSettings);
+  }
+
+  /// Save JWT Token
   static const String _keyJwtToken = 'jwt_token';
   static const String _keyUserRole = 'user_role';
 

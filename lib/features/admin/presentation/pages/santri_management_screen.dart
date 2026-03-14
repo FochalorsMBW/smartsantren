@@ -7,6 +7,7 @@ import '../../../mentor/data/models/santri_model.dart';
 import '../../../../core/widgets/solarium_card.dart';
 import '../widgets/santri_list_item.dart';
 import '../../../../core/widgets/solarium_toast.dart';
+import '../../../../core/widgets/solarium_destructive_dialog.dart';
 import 'package:smartsantren/features/admin/presentation/widgets/admin_common_widgets.dart';
 
 class SantriManagementScreen extends StatefulWidget {
@@ -365,12 +366,19 @@ class _SantriManagementScreenState extends State<SantriManagementScreen> {
         highlightQuery: _searchQuery,
         onEdit: () => _openSantriEdit(context, santri, isDark, accentColor),
         onDelete: () {
-          context.read<AdminCubit>().deleteSantri(santri.id);
-          HapticFeedback.mediumImpact();
-          SolariumToast.showSuccess(
+          SolariumDestructiveDialog.show(
             context,
-            'Santri telah dihapus',
-            fromTop: true,
+            title: 'Hapus "${santri.name}"?',
+            content: 'Tindakan ini tidak dapat dibatalkan.',
+            onConfirm: () {
+              context.read<AdminCubit>().deleteSantri(santri.id);
+              HapticFeedback.mediumImpact();
+              SolariumToast.showSuccess(
+                context,
+                'Santri telah dihapus',
+                fromTop: true,
+              );
+            },
           );
         },
         onTap: () => _showTransferMentorSheet(context, santri),

@@ -214,7 +214,24 @@ class _MentorDashboardView extends StatelessWidget {
                         onRefresh:
                             () async => context.read<MentorCubit>().fetchSantriList(),
                         color: accentColor,
-                        child: CustomScrollView(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 500),
+                          switchInCurve: Curves.easeOutQuart,
+                          switchOutCurve: Curves.easeInQuart,
+                          transitionBuilder: (child, animation) {
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0.02, 0),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: CustomScrollView(
+                            key: ValueKey(activeMenu),
                           slivers: [
                         // ── Solarium SliverAppBar with gradient hero ─────────────
                         SliverAppBar(
@@ -494,9 +511,10 @@ class _MentorDashboardView extends StatelessWidget {
                             access,
                           ),
                         const SliverPadding(padding: EdgeInsets.only(bottom: 120)),
-                      ],
-                    ),
-                  );
+                          ],
+                        ),
+                      ),
+                    );
                 },
               ),
             ),

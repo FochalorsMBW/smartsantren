@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smartsantren/core/widgets/solarium_confirm_dialog.dart';
 import '../widgets/admin_common_widgets.dart';
 
 class EditMentorScreen extends StatefulWidget {
@@ -76,52 +77,14 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
   }
 
   void _showConfirmDialog() {
-    showDialog(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            backgroundColor:
-                widget.isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: Text(
-              'Konfirmasi Perubahan',
-              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
-            ),
-            content: Text(
-              'Apakah data Ustadz ${widget.name} sudah benar?',
-              style: GoogleFonts.plusJakartaSans(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(
-                  'Periksa Lagi',
-                  style: GoogleFonts.plusJakartaSans(color: Colors.grey),
-                ),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx); // Pop dialog
-                  _handleSave();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: widget.accentColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  'Sudah Benar',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
+    SolariumConfirmDialog.show(
+      context,
+      title: 'Konfirmasi Perubahan',
+      content: 'Apakah data Ustadz ${widget.name} sudah benar?',
+      confirmLabel: 'Sudah Benar',
+      cancelLabel: 'Periksa Lagi',
+      accentColor: widget.accentColor,
+      onConfirm: _handleSave,
     );
   }
 

@@ -21,6 +21,7 @@ import 'features/mentor/data/repositories/santri_repository_impl.dart';
 import 'features/santri/presentation/cubit/santri_cubit.dart';
 import 'features/notifications/presentation/cubit/notification_cubit.dart';
 import 'core/access/access_cubit.dart';
+import 'core/widgets/maintenance_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +42,9 @@ void main() async {
     },
   );
 
+  final accessCubit = AccessCubit(secureStorage);
+  await accessCubit.init();
+
   runApp(
     MultiRepositoryProvider(
       providers: [RepositoryProvider.value(value: apiClient)],
@@ -53,7 +57,7 @@ void main() async {
           ),
           BlocProvider(create: (_) => SantriCubit()..loadSantri()),
           BlocProvider(create: (_) => NotificationCubit()..loadNotifications()),
-          BlocProvider(create: (_) => AccessCubit()),
+          BlocProvider.value(value: accessCubit),
         ],
         child: const SmartSantrenApp(),
       ),
@@ -80,19 +84,28 @@ class SmartSantrenApp extends StatelessWidget {
             );
           },
           home: BlocBuilder<AuthCubit, AuthState>(
-            builder: (context, state) {
-              if (state is AuthInitial || state is AuthLoading) {
+            builder: (context, authState) {
+              if (authState is AuthInitial || authState is AuthLoading) {
                 return const Scaffold(
                   body: Center(child: CircularProgressIndicator()),
                 );
-              } else if (state is Authenticated) {
-                if (state.user.role.name == 'admin') {
-                  return const AdminDashboardPage();
-                } else if (state.user.role.name == 'mentor') {
-                  return const MentorDashboardPage();
-                } else {
-                  return const SantriDashboardPage();
-                }
+              } else if (authState is Authenticated) {
+                return BlocBuilder<AccessCubit, AccessState>(
+                  builder: (context, accessState) {
+                    final isAdmin = authState.user.role.name == 'admin';
+                    if (accessState.maintenanceMode && !isAdmin) {
+                      return const SolariumMaintenancePage();
+                    }
+
+                    if (isAdmin) {
+                      return const AdminDashboardPage();
+                    } else if (authState.user.role.name == 'mentor') {
+                      return const MentorDashboardPage();
+                    } else {
+                      return const SantriDashboardPage();
+                    }
+                  },
+                );
               }
               return const LoginPage();
             },

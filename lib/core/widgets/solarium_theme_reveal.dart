@@ -29,17 +29,18 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
   Offset _revealCenter = Offset.zero;
   double _maxRadius = 0;
   bool _isAnimating = false;
+  bool _isExplosion = true;
 
   @override
   void initState() {
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 850), // 🧈 Slower for buttery smoothness
+      duration: const Duration(milliseconds: 1000), // Slightly longer for more dramatic feel
     );
     _animation = CurvedAnimation(
       parent: _animationController,
-      curve: Curves.easeInOutQuart, // 🎨 Premium, weighted ease curve
+      curve: Curves.easeInOutQuart,
     );
   }
 
@@ -50,15 +51,16 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
     super.dispose();
   }
 
-  /// Buttery-Smooth 60 FPS Reveal:
-  /// - Optimized path creation
-  /// - Non-blocking frame synchronization
-  /// - Explicit memory management
   Future<void> reveal({required Offset from}) async {
     if (_isAnimating) return;
     _isAnimating = true;
 
     try {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      // If we are currently DARK, we are going to LIGHT -> Explosion (hole expands)
+      // If we are currently LIGHT, we are going to DARK -> Implosion (light shrinks)
+      _isExplosion = isDark;
+
       final RenderRepaintBoundary? boundary = _boundaryKey.currentContext
           ?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) {
@@ -69,8 +71,7 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
       final size = boundary.size;
       _maxRadius = _calcMaxRadius(size, from);
 
-      // Snapshot the current viewport
-      final pixelRatio = WidgetsBinding.instance.window.devicePixelRatio;
+      final pixelRatio = MediaQuery.of(context).devicePixelRatio;
       final image = await boundary.toImage(pixelRatio: pixelRatio);
       
       if (!mounted) {
@@ -88,11 +89,9 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
 
       _animationController.reset();
       
-      // Ensure the build with the new theme is scheduled before we start peeling
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         
-        // Small buffer to guarantee theme paint
         await Future.delayed(const Duration(milliseconds: 16));
         
         if (mounted) {
@@ -133,10 +132,7 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
       key: _boundaryKey,
       child: Stack(
         children: [
-          // New Theme (Underneath)
           widget.child,
-          
-          // Old Theme Snapshot (On Top, getting "punched" through)
           if (_oldSnapshot != null)
             IgnorePointer(
               child: AnimatedBuilder(
@@ -147,6 +143,7 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
                       fraction: _animation.value,
                       center: _revealCenter,
                       maxRadius: _maxRadius,
+                      isExplosion: _isExplosion,
                     ),
                     child: child,
                   );
@@ -169,27 +166,38 @@ class ButteryExplosionClipper extends CustomClipper<Path> {
   final double fraction;
   final Offset center;
   final double maxRadius;
+  final bool isExplosion;
 
   ButteryExplosionClipper({
     required this.fraction,
     required this.center,
     required this.maxRadius,
+    required this.isExplosion,
   });
 
   @override
   Path getClip(Size size) {
-    // 🚀 Hyper-optimized for 60FPS:
-    // Using evenOdd fillType to create a "hole" without expensive CSG operations.
-    final currentRadius = maxRadius * fraction;
+    final path = Path();
     
-    return Path()
-      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
-      ..addOval(Rect.fromCircle(center: center, radius: currentRadius))
-      ..fillType = PathFillType.evenOdd;
+    if (isExplosion) {
+      // Dark -> Light: Hole expands
+      final currentRadius = maxRadius * fraction;
+      path.addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+      path.addOval(Rect.fromCircle(center: center, radius: currentRadius));
+      path.fillType = PathFillType.evenOdd;
+    } else {
+      // Light -> Dark: Visible light circle shrinks
+      final currentRadius = maxRadius * (1.0 - fraction);
+      path.addOval(Rect.fromCircle(center: center, radius: currentRadius));
+    }
+    
+    return path;
   }
 
   @override
   bool shouldReclip(ButteryExplosionClipper oldClipper) {
-    return fraction != oldClipper.fraction || center != oldClipper.center;
+    return fraction != oldClipper.fraction || 
+           center != oldClipper.center || 
+           isExplosion != oldClipper.isExplosion;
   }
 }

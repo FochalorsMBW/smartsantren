@@ -12,17 +12,23 @@ class AdminLoading extends AdminState {}
 class AdminLoaded extends AdminState {
   final List<UserModel> users;
   final List<SantriModel> santris;
-  final List<UserModel> allMentors; // Unfiltered list for dropdowns
+  final List<UserModel> allMentors;
+  final int totalAdminCount;
+  final int totalMentorCount;
+  final int totalSantriCount;
   final bool isSearching;
-  final String selectedGender; // 'Semua', 'Ustadz', 'Ustadzah'
+  final String selectedGender;
   final bool sortAscending;
-  final String selectedStatus; // 'Semua', 'Aktif', 'Nonaktif'
-  final String mentorFilter; // 'Semua', 'Tanpa Mentor'
+  final String selectedStatus;
+  final String mentorFilter;
 
   AdminLoaded(
     this.users,
     this.santris,
     this.allMentors, {
+    this.totalAdminCount = 0,
+    this.totalMentorCount = 0,
+    this.totalSantriCount = 0,
     this.isSearching = false,
     this.selectedGender = 'Semua',
     this.sortAscending = true,
@@ -237,11 +243,17 @@ class AdminCubit extends Cubit<AdminState> {
         });
 
     final fullMentors = users.where((u) => u.role == UserRole.mentor).toList();
+    final totalAdminCount = users.where((u) => u.role == UserRole.admin).length;
+    final totalMentorCount = fullMentors.length;
+    final totalSantriCount = santris.length;
 
     return AdminLoaded(
       sortedUsers,
       sortedSantris,
       fullMentors,
+      totalAdminCount: totalAdminCount,
+      totalMentorCount: totalMentorCount,
+      totalSantriCount: totalSantriCount,
       isSearching: isSearching,
       selectedGender: selectedGender,
       sortAscending: sortAscending,

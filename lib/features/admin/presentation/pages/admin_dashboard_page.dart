@@ -22,6 +22,7 @@ import '../../../profile/presentation/pages/profile_settings_page.dart';
 import '../../../notifications/presentation/widgets/notification_button.dart';
 import 'package:smartsantren/core/widgets/gooey_bottom_nav.dart';
 import 'package:smartsantren/core/access/access_cubit.dart';
+import '../../../../core/widgets/maintenance_mode_dialog.dart';
 
 /// Admin Dashboard UI — Solarium Design System
 class AdminDashboardPage extends StatefulWidget {
@@ -41,12 +42,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   final ValueNotifier<String> pondokName = ValueNotifier<String>(
     'Pondok Pesantren SmartSantren',
   );
-  final ValueNotifier<bool> isMaintenanceMode = ValueNotifier<bool>(false);
 
   @override
   void dispose() {
     pondokName.dispose();
-    isMaintenanceMode.dispose();
     super.dispose();
   }
 
@@ -60,7 +59,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         });
       },
       pondokName: pondokName,
-      isMaintenanceMode: isMaintenanceMode,
     );
   }
 }
@@ -69,13 +67,11 @@ class _AdminDashboardView extends StatelessWidget {
   final String activeMenu;
   final ValueChanged<String> onMenuSelected;
   final ValueNotifier<String> pondokName;
-  final ValueNotifier<bool> isMaintenanceMode;
 
   _AdminDashboardView({
     required this.activeMenu,
     required this.onMenuSelected,
     required this.pondokName,
-    required this.isMaintenanceMode,
   });
 
   void _showAddUserForm(
@@ -84,6 +80,7 @@ class _AdminDashboardView extends StatelessWidget {
   }) {
     showDialog(
       context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.8),
       builder:
           (_) => BlocProvider.value(
             value: context.read<AdminCubit>(),
@@ -272,16 +269,6 @@ class _AdminDashboardView extends StatelessWidget {
           icon: Icons.settings_rounded,
           selectedIcon: Icons.settings_rounded,
           label: 'Opsi',
-          subMenu: const [
-            GooeySubMenuItem(
-              icon: Icons.tune_rounded,
-              label: 'Pengaturan',
-            ),
-            GooeySubMenuItem(
-              icon: Icons.account_tree_rounded,
-              label: 'Hierarki & Akses',
-            ),
-          ],
         ),
       ],
     );
@@ -421,10 +408,69 @@ class _AdminDashboardView extends StatelessWidget {
     Color accentColor,
     bool isDesktop,
   ) {
-    final totalMentors =
-        state.users.where((u) => u.role == UserRole.mentor).length;
+    final accessState = context.watch<AccessCubit>().state;
+    final isMaintenance = accessState.maintenanceMode;
+    final totalPengguna =
+        state.totalAdminCount + state.totalMentorCount + state.totalSantriCount;
 
     return [
+      if (isMaintenance)
+        SliverToBoxAdapter(
+          child: Container(
+            margin: EdgeInsets.fromLTRB(
+              isDesktop ? 32 : 16,
+              24,
+              isDesktop ? 32 : 16,
+              0,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.amber.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.warning_amber_rounded,
+                    color: Colors.amber,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mode Perawatan Aktif',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.amber,
+                        ),
+                      ),
+                      Text(
+                        'Akses Santri & Mentor saat ini dibatasi untuk pemeliharaan.',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.amber.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       SliverPadding(
         padding: EdgeInsets.symmetric(
           horizontal: isDesktop ? 32 : 16,
@@ -440,49 +486,78 @@ class _AdminDashboardView extends StatelessWidget {
                         flex: 2,
                         child: _buildStatCard(
                           'Total Santri',
-                          state.santris.length.toString(),
+                          state.totalSantriCount.toString(),
                           Icons.people_alt_outlined,
                           Colors.blue,
                           isDark,
-                          height: 200,
+                          height: 240,
                           onTap: () => onMenuSelected('Daftar & Registrasi'),
                         ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
+                        flex: 3,
                         child: Column(
                           children: [
-                            _buildStatCard(
-                              'Total Mentor',
-                              totalMentors.toString(),
-                              Icons.supervisor_account_outlined,
-                              accentColor,
-                              isDark,
-                              height: 92,
-                              onTap: () => onMenuSelected('Direktori Mentor'),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildStatCard(
+                                    'Total Mentor',
+                                    state.totalMentorCount.toString(),
+                                    Icons.supervisor_account_outlined,
+                                    accentColor,
+                                    isDark,
+                                    height: 112,
+                                    onTap:
+                                        () => onMenuSelected('Direktori Mentor'),
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: _buildStatCard(
+                                    'Total Pengguna',
+                                    totalPengguna.toString(),
+                                    Icons.groups_outlined,
+                                    Colors.purple,
+                                    isDark,
+                                    height: 112,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 16),
                             Row(
                               children: [
                                 Expanded(
                                   child: _buildStatCard(
-                                    'Pengguna',
-                                    state.users.length.toString(),
+                                    'Admin',
+                                    state.totalAdminCount.toString(),
                                     Icons.admin_panel_settings_outlined,
                                     Colors.orange,
                                     isDark,
-                                    height: 92,
+                                    height: 112,
                                   ),
                                 ),
                                 const SizedBox(width: 16),
                                 Expanded(
-                                  child: _buildStatCard(
-                                    'Sistem',
-                                    'Aktif',
-                                    Icons.verified_outlined,
-                                    Colors.green,
-                                    isDark,
-                                    height: 92,
+                                  child: BlocBuilder<AccessCubit, AccessState>(
+                                    builder: (context, accessState) {
+                                      final maintenance =
+                                          accessState.maintenanceMode;
+                                      return _buildStatCard(
+                                        'Sistem',
+                                        maintenance ? 'Maintenance' : 'Aktif',
+                                        maintenance
+                                            ? Icons.construction_rounded
+                                            : Icons.verified_outlined,
+                                        maintenance
+                                            ? Colors.amber
+                                            : Colors.green,
+                                        isDark,
+                                        height: 112,
+                                      );
+                                    },
                                   ),
                                 ),
                               ],
@@ -497,28 +572,26 @@ class _AdminDashboardView extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            flex: 3,
                             child: _buildStatCard(
-                              'Total Santri',
-                              state.santris.length.toString(),
+                              'Santri',
+                              state.totalSantriCount.toString(),
                               Icons.people_alt_outlined,
                               Colors.blue,
                               isDark,
-                              height: 170,
+                              height: 140,
                               onTap:
                                   () => onMenuSelected('Daftar & Registrasi'),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            flex: 2,
                             child: _buildStatCard(
                               'Mentor',
-                              totalMentors.toString(),
+                              state.totalMentorCount.toString(),
                               Icons.supervisor_account_outlined,
                               accentColor,
                               isDark,
-                              height: 170,
+                              height: 140,
                               onTap: () => onMenuSelected('Direktori Mentor'),
                             ),
                           ),
@@ -529,26 +602,42 @@ class _AdminDashboardView extends StatelessWidget {
                         children: [
                           Expanded(
                             child: _buildStatCard(
-                              'Total Pengguna',
-                              state.users.length.toString(),
+                              'Admin',
+                              state.totalAdminCount.toString(),
                               Icons.admin_panel_settings_outlined,
                               Colors.orange,
                               isDark,
-                              height: 160,
+                              height: 140,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: _buildStatCard(
-                              'Status Sistem',
-                              'Aktif',
-                              Icons.verified_outlined,
-                              Colors.green,
+                              'Total Pengguna',
+                              totalPengguna.toString(),
+                              Icons.groups_outlined,
+                              Colors.purple,
                               isDark,
-                              height: 160,
+                              height: 140,
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 12),
+                      BlocBuilder<AccessCubit, AccessState>(
+                        builder: (context, accessState) {
+                          final maintenance = accessState.maintenanceMode;
+                          return _buildStatCard(
+                            'Status Sistem',
+                            maintenance ? 'Maintenance' : 'Aktif',
+                            maintenance
+                                ? Icons.construction_rounded
+                                : Icons.verified_outlined,
+                            maintenance ? Colors.amber : Colors.green,
+                            isDark,
+                            height: 100,
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -701,13 +790,27 @@ class _AdminDashboardView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Analitik Eksekutif',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 22,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () => onMenuSelected('Daftar & Registrasi'),
+                    icon: Icon(
+                      Icons.arrow_back_rounded,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Analitik Eksekutif',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               Text(
@@ -994,26 +1097,37 @@ class _AdminDashboardView extends StatelessWidget {
               width: isDesktop ? 260 : 0,
               decoration: const BoxDecoration(color: Colors.transparent),
               clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 0),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 400),
-                  transitionBuilder: (child, anim) => FadeTransition(
-                    opacity: anim,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(-0.2, 0),
-                        end: Offset.zero,
-                      ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutQuart)),
-                      child: child,
+              child: OverflowBox(
+                minWidth: 0,
+                maxWidth: 260,
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: 260,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 400),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(-0.2, 0),
+                          end: Offset.zero,
+                        ).animate(
+                          CurvedAnimation(
+                            parent: anim,
+                            curve: Curves.easeOutQuart,
+                          ),
+                        ),
+                        child: child,
+                      ),
                     ),
+                    child: isDesktop
+                        ? KeyedSubtree(
+                            key: const ValueKey('sidebar_active'),
+                            child: _buildSidebar(
+                                context, isDark, accentColor, handleMenuSelect),
+                          )
+                        : const SizedBox.shrink(key: ValueKey('sidebar_none')),
                   ),
-                  child: isDesktop
-                      ? KeyedSubtree(
-                          key: const ValueKey('sidebar_active'),
-                          child: _buildSidebar(context, isDark, accentColor, handleMenuSelect),
-                        )
-                      : const SizedBox.shrink(key: ValueKey('sidebar_none')),
                 ),
               ),
             ),
@@ -1027,7 +1141,24 @@ class _AdminDashboardView extends StatelessWidget {
                   }
 
                   if (state is AdminLoaded) {
-                    return CustomScrollView(
+                    return AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 500),
+                      switchInCurve: Curves.easeOutQuart,
+                      switchOutCurve: Curves.easeInQuart,
+                      transitionBuilder: (child, animation) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0.02, 0),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: CustomScrollView(
+                        key: ValueKey(activeMenu),
                       slivers: [
                         // ── Solarium SliverAppBar ────────────────────────
                         SliverAppBar(
@@ -1109,6 +1240,9 @@ class _AdminDashboardView extends StatelessWidget {
                                 if (value == 'logout') {
                                   showDialog(
                                     context: context,
+                                    barrierColor: Colors.black.withValues(
+                                      alpha: 0.8,
+                                    ),
                                     builder:
                                         (dCtx) => LogoutConfirmationDialog(
                                           onConfirm:
@@ -1448,7 +1582,8 @@ class _AdminDashboardView extends StatelessWidget {
                           accentColor,
                           isDesktop,
                         ),
-                      ],
+                        ],
+                      ),
                     );
                   }
 
@@ -1486,7 +1621,7 @@ class _AdminDashboardView extends StatelessWidget {
   }) {
     return SolariumCard(
       onTap: onTap,
-      height: height,
+      constraints: height != null ? BoxConstraints(minHeight: height) : null,
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       enableBlur: true,
@@ -1496,6 +1631,7 @@ class _AdminDashboardView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          // Top Section: Icon & Detail Indicator
           Row(
             children: [
               Container(
@@ -1521,17 +1657,22 @@ class _AdminDashboardView extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            count,
-            style: GoogleFonts.plusJakartaSans(
-              fontWeight: FontWeight.w800,
-              fontSize: 32,
-              height: 1.0,
-              color: isDark ? Colors.white : Colors.black87,
+          const Spacer(flex: 2), // Flexible spacing that shrinks if needed
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              count,
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w800,
+                fontSize: 32,
+                height: 1.0,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+              maxLines: 1,
             ),
           ),
-          const SizedBox(height: 4),
+          const Spacer(flex: 1), // Minor flexible spacing
           Text(
             title,
             style: GoogleFonts.plusJakartaSans(
@@ -1539,9 +1680,10 @@ class _AdminDashboardView extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+          const Spacer(flex: 1), 
         ],
       ),
     );
@@ -1934,6 +2076,46 @@ class _AdminDashboardView extends StatelessWidget {
     bool isDesktop,
   ) {
     return [
+      SliverPadding(
+        padding: const EdgeInsets.all(24),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () => onMenuSelected('Direktori Mentor'),
+                    icon: Icon(
+                      Icons.arrow_back_rounded,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Santri Binaan',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Kelola penugasan dan monitoring santri binaan.',
+                style: GoogleFonts.plusJakartaSans(
+                  color: isDark ? Colors.white60 : Colors.black54,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       const SliverFillRemaining(
         hasScrollBody: true,
         child: SantriManagementScreen(),
@@ -1961,13 +2143,27 @@ class _AdminDashboardView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Performa Mentor',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 22,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () => onMenuSelected('Direktori Mentor'),
+                    icon: Icon(
+                      Icons.arrow_back_rounded,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Performa Mentor',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 4),
               Text(
@@ -2487,16 +2683,27 @@ class _AdminDashboardView extends StatelessWidget {
                     onTap: () {},
                     isDark: isDark,
                   ),
-                  ValueListenableBuilder<bool>(
-                    valueListenable: isMaintenanceMode,
-                    builder: (context, mode, _) {
+                  BlocBuilder<AccessCubit, AccessState>(
+                    builder: (context, accessState) {
+                      final mode = accessState.maintenanceMode;
                       return _buildSettingsTile(
                         label: 'Mode Perawatan',
                         trailing: Switch(
                           value: mode,
-                          activeColor: Colors.red,
+                          activeColor: Colors.amber,
                           onChanged: (v) {
-                            isMaintenanceMode.value = v;
+                            showDialog(
+                              context: context,
+                              barrierColor: Colors.black.withValues(alpha: 0.8),
+                              builder:
+                                  (_) => MaintenanceModeDialog(
+                                    isActivating: v,
+                                    onConfirm: () {
+                                      context.read<AccessCubit>()
+                                          .togglePermission('maintenanceMode', v);
+                                    },
+                                  ),
+                            );
                           },
                         ),
                         isDark: isDark,
@@ -2650,14 +2857,28 @@ class _AdminDashboardView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Hierarki & Akses Peran',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 26,
-                  letterSpacing: -0.5,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () => onMenuSelected('Pengaturan'),
+                    icon: Icon(
+                      Icons.arrow_back_rounded,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Hierarki & Akses Peran',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 26,
+                      letterSpacing: -0.5,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               Text(
@@ -3048,29 +3269,111 @@ class _AdminDashboardView extends StatelessWidget {
     );
   }
 
-  Future<String?> _showEditDialog(BuildContext context, String title, String initialValue) async {
+  Future<String?> _showEditDialog(
+    BuildContext context,
+    String title,
+    String initialValue,
+  ) async {
     final controller = TextEditingController(text: initialValue);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accentColor = isDark ? Colors.greenAccent : const Color(0xFF1B5E20);
+
     return showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Edit $title', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: title,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      barrierColor: Colors.black.withValues(alpha: 0.8),
+      builder:
+          (ctx) => Dialog(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: SolariumCard(
+                padding: const EdgeInsets.all(24),
+                enableBlur: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Edit $title',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: controller,
+                      autofocus: true,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: title,
+                        labelStyle: GoogleFonts.plusJakartaSans(
+                          color: isDark ? Colors.white70 : Colors.black54,
+                        ),
+                        filled: true,
+                        fillColor:
+                            isDark
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : Colors.black.withValues(alpha: 0.03),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: isDark ? Colors.white12 : Colors.black12,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: accentColor, width: 2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(
+                            'Batal',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: isDark ? Colors.white60 : Colors.black54,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () => Navigator.pop(ctx, controller.text),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: accentColor,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            'Simpan',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
     );
   }
 }

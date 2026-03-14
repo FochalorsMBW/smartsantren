@@ -11,6 +11,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../widgets/add_user_form.dart';
 import 'package:smartsantren/features/admin/presentation/widgets/admin_common_widgets.dart';
 import 'package:smartsantren/core/widgets/solarium_toast.dart';
+import 'package:smartsantren/core/widgets/solarium_destructive_dialog.dart';
 import '../widgets/santri_list_item.dart';
 
 class RegisteredSantriManagementScreen extends StatefulWidget {
@@ -506,35 +507,19 @@ class _RegisteredSantriManagementScreenState
   }
 
   void _confirmDeleteForTile(BuildContext context, SantriModel s) {
-    showDialog(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: Text('Hapus "${s.name}"?'),
-            content: const Text('Tindakan ini tidak dapat dibatalkan.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  context.read<AdminCubit>().deleteSantri(s.id);
-                  HapticFeedback.mediumImpact();
-                  SolariumToast.showSuccess(
-                    context,
-                    'Santri telah dihapus',
-                    fromTop: true,
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                ),
-                child: const Text('Hapus'),
-              ),
-            ],
-          ),
+    SolariumDestructiveDialog.show(
+      context,
+      title: 'Hapus "${s.name}"?',
+      content: 'Tindakan ini tidak dapat dibatalkan.',
+      onConfirm: () {
+        context.read<AdminCubit>().deleteSantri(s.id);
+        HapticFeedback.mediumImpact();
+        SolariumToast.showSuccess(
+          context,
+          'Santri telah dihapus',
+          fromTop: true,
+        );
+      },
     );
   }
 

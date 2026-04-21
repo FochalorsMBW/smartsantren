@@ -9,7 +9,7 @@ class AccessManagementPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor = isDark ? Colors.blueAccent : const Color(0xFF1565C0);
+    final accentColor = isDark ? Colors.greenAccent : const Color(0xFF1B5E20);
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -83,7 +83,7 @@ class AccessManagementPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _buildRoleItem('Super Admin', 'Akses penuh ke seluruh sistem & audit log', Icons.verified_user, Colors.purple, true),
-          _buildRoleItem('Administrator', 'Manajemen operasional harian & data master', Icons.admin_panel_settings, Colors.blue, false),
+          _buildRoleItem('Administrator', 'Manajemen operasional harian & data master', Icons.admin_panel_settings, accentColor, false),
           _buildRoleItem('Mentor (Ustadz)', 'Manajemen akademik & bimbingan santri', Icons.school_rounded, Colors.green, false),
           _buildRoleItem('Santri', 'Akses personal, setoran, dan riwayat ibadah', Icons.person, Colors.orange, false),
         ],
@@ -136,7 +136,7 @@ class AccessManagementPage extends StatelessWidget {
       mainAxisSpacing: 16,
       childAspectRatio: 1.5,
       children: [
-        _buildPermissionCard('Audit Log', Icons.history, Colors.blue, true),
+        _buildPermissionCard('Audit Log', Icons.history, accentColor, true),
         _buildPermissionCard('Data Master', Icons.storage, Colors.indigo, true),
         _buildPermissionCard('Keuangan', Icons.payments_outlined, Colors.teal, false),
         _buildPermissionCard('Akademik', Icons.school_outlined, Colors.amber, true),

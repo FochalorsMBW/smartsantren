@@ -75,32 +75,27 @@ class _AdminPersonaliaCardState extends State<AdminPersonaliaCard> {
       Navigator.push(
         ctx,
         MaterialPageRoute(
-          builder:
-              (context) => EditMentorScreen(
-                name: widget.name,
-                accentColor: widget.accentColor,
-                isDark: widget.isDark,
-                fields: editable,
-                onSave: (updated) {
-                  widget.onSave?.call(updated);
-                },
-              ),
+          builder: (context) => EditMentorScreen(
+            name: widget.name,
+            accentColor: widget.accentColor,
+            isDark: widget.isDark,
+            fields: editable,
+            onSave: (updated) {
+              widget.onSave?.call(updated);
+            },
+          ),
         ),
       );
     } else {
-      showModalBottomSheet(
-        context: ctx,
-        isScrollControlled: true,
-        enableDrag: true,
-        backgroundColor: Colors.transparent,
-        builder:
-            (sheetCtx) => AdminEditSheet(
-              name: widget.name,
-              accentColor: widget.accentColor,
-              isDark: widget.isDark,
-              fields: editable,
-              onSave: widget.onSave,
-            ),
+      AppPopup.sheet(
+        ctx,
+        builder: (sheetCtx) => AdminEditSheet(
+          name: widget.name,
+          accentColor: widget.accentColor,
+          isDark: widget.isDark,
+          fields: editable,
+          onSave: widget.onSave,
+        ),
       );
     }
   }
@@ -111,7 +106,11 @@ class _AdminPersonaliaCardState extends State<AdminPersonaliaCard> {
     final isDark = widget.isDark;
 
     return GestureDetector(
-      onTap: () => setState(() => _expanded = !_expanded),
+      onTap: () {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _expanded = !_expanded);
+        });
+      },
       behavior: HitTestBehavior.opaque,
       child: SolariumCard(
         margin: const EdgeInsets.only(bottom: 12),
@@ -134,14 +133,12 @@ class _AdminPersonaliaCardState extends State<AdminPersonaliaCard> {
                   child: CircleAvatar(
                     radius: 22,
                     backgroundColor: cc.withValues(alpha: 0.12),
-                    backgroundImage:
-                        widget.avatarUrl != null
-                            ? NetworkImage(widget.avatarUrl!)
-                            : null,
-                    child:
-                        widget.avatarUrl == null
-                            ? Icon(Icons.person, color: cc, size: 24)
-                            : null,
+                    backgroundImage: widget.avatarUrl != null
+                        ? NetworkImage(widget.avatarUrl!)
+                        : null,
+                    child: widget.avatarUrl == null
+                        ? Icon(Icons.person, color: cc, size: 24)
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -186,7 +183,11 @@ class _AdminPersonaliaCardState extends State<AdminPersonaliaCard> {
                         color: Colors.grey,
                       ),
                     ),
-                    onPressed: () => setState(() => _expanded = !_expanded),
+                    onPressed: () {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() => _expanded = !_expanded);
+                      });
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -209,16 +210,19 @@ class _AdminPersonaliaCardState extends State<AdminPersonaliaCard> {
                       isDark,
                     ),
                     const SizedBox(height: 16),
-                    _buildStructuredSection('Status & Pembinaan', [
-                      ...widget.fields.skip(6),
-                      if (widget.mentorName != null)
-                        AdminField(
-                          Icons.verified_user_outlined,
-                          'Mentor Binaan',
-                          widget.mentorName,
-                          isMentor: true,
-                        ),
-                    ], isDark),
+                    _buildStructuredSection(
+                        'Status & Pembinaan',
+                        [
+                          ...widget.fields.skip(6),
+                          if (widget.mentorName != null)
+                            AdminField(
+                              Icons.verified_user_outlined,
+                              'Mentor Binaan',
+                              widget.mentorName,
+                              isMentor: true,
+                            ),
+                        ],
+                        isDark),
                     if (widget.onTransfer != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 20, bottom: 4),
@@ -226,7 +230,8 @@ class _AdminPersonaliaCardState extends State<AdminPersonaliaCard> {
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: widget.onTransfer,
-                            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                            icon:
+                                const Icon(Icons.swap_horiz_rounded, size: 18),
                             label: Text(
                               'Transfer Mentor',
                               style: GoogleFonts.plusJakartaSans(
@@ -302,10 +307,9 @@ class _AdminPersonaliaCardState extends State<AdminPersonaliaCard> {
   Widget _buildGridItem(AdminField f, bool isDark) {
     final bool isEmpty = f.value == null || f.value == '-' || f.value!.isEmpty;
     final String displayValue = isEmpty ? 'Belum diisi' : f.value!;
-    final Color textColor =
-        isEmpty
-            ? Colors.grey.withValues(alpha: 0.6)
-            : (isDark ? Colors.white : Colors.black87);
+    final Color textColor = isEmpty
+        ? Colors.grey.withValues(alpha: 0.6)
+        : (isDark ? Colors.white : Colors.black87);
 
     return SizedBox(
       width: 140,
@@ -448,311 +452,279 @@ class AdminEditSheetState extends State<AdminEditSheet> {
     final isDark = widget.isDark;
 
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Edit Personalia',
+            style: GoogleFonts.plusJakartaSans(
+              fontWeight: FontWeight.w900,
+              fontSize: 22, // Increased size
+              color: isDark ? Colors.white : Colors.black87,
+              letterSpacing: -1.0,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Text(
+                widget.name,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: cc,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                width: 4,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(2),
+                decoration: const BoxDecoration(
+                  color: Colors.grey,
+                  shape: BoxShape.circle,
                 ),
               ),
+              const SizedBox(width: 6),
+              Text(
+                'Perbarui informasi data diri',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  color: isDark ? Colors.white38 : Colors.black38,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24), // Increased spacing
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.5,
             ),
-            const SizedBox(height: 20),
-            Text(
-              'Edit Personalia',
-              style: GoogleFonts.plusJakartaSans(
-                fontWeight: FontWeight.w900,
-                fontSize: 22, // Increased size
-                color: isDark ? Colors.white : Colors.black87,
-                letterSpacing: -1.0,
+            child: SingleChildScrollView(
+              child: Column(
+                children: widget.fields.map((f) {
+                  if (f.key == 'dob') {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: TextField(
+                        controller: _controllers[f.key],
+                        readOnly: true,
+                        onTap: () => _selectDate(
+                          context,
+                          _controllers[f.key]!,
+                        ),
+                        decoration: _buildInputDecoration(
+                          f,
+                          cc,
+                          hintText: 'Pilih Tanggal',
+                        ),
+                        style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                      ),
+                    );
+                  }
+
+                  if (f.key == 'target') {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: TextField(
+                        controller: _controllers[f.key],
+                        readOnly: true,
+                        onTap: () {
+                          AppPopup.sheet(
+                            context,
+                            builder: (pickerCtx) => SurahPickerSheet(
+                              initialValue: _controllers[f.key]!.text,
+                              onSelected: (val) {
+                                setState(() {
+                                  _controllers[f.key]!.text = val;
+                                });
+                              },
+                              accentColor: cc,
+                              isDark: isDark,
+                            ),
+                          );
+                        },
+                        decoration: _buildInputDecoration(
+                          f,
+                          cc,
+                          hintText: 'Pilih Surah',
+                        ).copyWith(
+                          suffixIcon: Icon(
+                            Icons.arrow_drop_down_circle_outlined,
+                            color: cc.withValues(alpha: 0.5),
+                            size: 20,
+                          ),
+                        ),
+                        style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                      ),
+                    );
+                  }
+
+                  if (f.key == 'gender' ||
+                      f.key == 'residency' ||
+                      f.key == 'employment_status') {
+                    final List<String> opts = f.key == 'gender'
+                        ? ['Laki-laki', 'Perempuan']
+                        : f.key == 'residency'
+                            ? ['Mukim', 'Non-Mukim']
+                            : ['Tetap', 'Honorer', 'Relawan'];
+
+                    final currentVal = _controllers[f.key]!.text;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: DropdownButtonFormField<String>(
+                        value: opts.contains(currentVal) ? currentVal : null,
+                        items: opts
+                            .map(
+                              (o) => DropdownMenuItem(
+                                value: o,
+                                child: Text(
+                                  f.key == 'residency' && o == 'Mukim'
+                                      ? 'Mukim (Asrama)'
+                                      : o,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          setState(() {
+                            _controllers[f.key]!.text = val ?? '';
+                          });
+                        },
+                        decoration: _buildInputDecoration(f, cc),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14,
+                          color: isDark ? Colors.white : Colors.black,
+                        ),
+                        dropdownColor:
+                            isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                      ),
+                    );
+                  }
+
+                  if (f.key == 'tahunMasuk') {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: TextField(
+                        controller: _controllers[f.key],
+                        keyboardType: TextInputType.number,
+                        decoration: _buildInputDecoration(f, cc).copyWith(
+                          suffixIcon: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              InkWell(
+                                onTap: () {
+                                  int current = int.tryParse(
+                                        _controllers[f.key]!.text,
+                                      ) ??
+                                      DateTime.now().year;
+                                  setState(() {
+                                    _controllers[f.key]!.text =
+                                        (current + 1).toString();
+                                  });
+                                },
+                                child: Icon(
+                                  Icons.keyboard_arrow_up,
+                                  size: 18,
+                                  color: cc,
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () {
+                                  int current = int.tryParse(
+                                        _controllers[f.key]!.text,
+                                      ) ??
+                                      DateTime.now().year;
+                                  setState(() {
+                                    _controllers[f.key]!.text =
+                                        (current - 1).toString();
+                                  });
+                                },
+                                child: Icon(
+                                  Icons.keyboard_arrow_down,
+                                  size: 18,
+                                  color: cc,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                      ),
+                    );
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: TextField(
+                      controller: _controllers[f.key],
+                      decoration: _buildInputDecoration(f, cc),
+                      style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                    ),
+                  );
+                }).toList(),
               ),
             ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(
-                  widget.name,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: cc,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  width: 4,
-                  height: 4,
-                  decoration: const BoxDecoration(
-                    color: Colors.grey,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Perbarui informasi data diri',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    color: isDark ? Colors.white38 : Colors.black38,
-                    fontWeight: FontWeight.w500,
-                  ),
+          ),
+          const SizedBox(height: 20),
+          Container(
+            width: double.infinity,
+            height: 54,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [cc, cc.withValues(alpha: 0.8)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: cc.withValues(alpha: 0.3),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
-            const SizedBox(height: 24), // Increased spacing
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.5,
+            child: ElevatedButton(
+              onPressed: () {
+                final result = <String, String>{
+                  for (final f in widget.fields)
+                    if (_controllers[f.key]!.text.trim().isNotEmpty)
+                      f.key: _controllers[f.key]!.text.trim(),
+                };
+                widget.onSave?.call(result);
+                HapticFeedback.mediumImpact();
+                SolariumToast.showSuccess(
+                  context,
+                  'Data telah diperbarui',
+                  fromTop: true,
+                );
+                Navigator.pop(context);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                foregroundColor: Colors.white,
+                shadowColor: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                elevation: 0,
+                padding: EdgeInsets.zero,
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                  children:
-                      widget.fields.map((f) {
-                        if (f.key == 'dob') {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: TextField(
-                              controller: _controllers[f.key],
-                              readOnly: true,
-                              onTap:
-                                  () => _selectDate(
-                                    context,
-                                    _controllers[f.key]!,
-                                  ),
-                              decoration: _buildInputDecoration(
-                                f,
-                                cc,
-                                hintText: 'Pilih Tanggal',
-                              ),
-                              style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            ),
-                          );
-                        }
-
-                        if (f.key == 'target') {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: TextField(
-                              controller: _controllers[f.key],
-                              readOnly: true,
-                              onTap: () {
-                                showModalBottomSheet(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
-                                  builder:
-                                      (pickerCtx) => SurahPickerSheet(
-                                        initialValue: _controllers[f.key]!.text,
-                                        onSelected: (val) {
-                                          setState(() {
-                                            _controllers[f.key]!.text = val;
-                                          });
-                                        },
-                                        accentColor: cc,
-                                        isDark: isDark,
-                                      ),
-                                );
-                              },
-                              decoration: _buildInputDecoration(
-                                f,
-                                cc,
-                                hintText: 'Pilih Surah',
-                              ).copyWith(
-                                suffixIcon: Icon(
-                                  Icons.arrow_drop_down_circle_outlined,
-                                  color: cc.withValues(alpha: 0.5),
-                                  size: 20,
-                                ),
-                              ),
-                              style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            ),
-                          );
-                        }
-
-                        if (f.key == 'gender' ||
-                            f.key == 'residency' ||
-                            f.key == 'employment_status') {
-                          final List<String> opts =
-                              f.key == 'gender'
-                                  ? ['Laki-laki', 'Perempuan']
-                                  : f.key == 'residency'
-                                  ? ['Mukim', 'Non-Mukim']
-                                  : ['Tetap', 'Honorer', 'Relawan'];
-
-                          final currentVal = _controllers[f.key]!.text;
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: DropdownButtonFormField<String>(
-                              value:
-                                  opts.contains(currentVal) ? currentVal : null,
-                              items:
-                                  opts
-                                      .map(
-                                        (o) => DropdownMenuItem(
-                                          value: o,
-                                          child: Text(
-                                            f.key == 'residency' && o == 'Mukim'
-                                                ? 'Mukim (Asrama)'
-                                                : o,
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                              onChanged: (val) {
-                                setState(() {
-                                  _controllers[f.key]!.text = val ?? '';
-                                });
-                              },
-                              decoration: _buildInputDecoration(f, cc),
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 14,
-                                color: isDark ? Colors.white : Colors.black,
-                              ),
-                              dropdownColor:
-                                  isDark
-                                      ? const Color(0xFF1E1E1E)
-                                      : Colors.white,
-                            ),
-                          );
-                        }
-
-                        if (f.key == 'tahunMasuk') {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: TextField(
-                              controller: _controllers[f.key],
-                              keyboardType: TextInputType.number,
-                              decoration: _buildInputDecoration(f, cc).copyWith(
-                                suffixIcon: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    InkWell(
-                                      onTap: () {
-                                        int current =
-                                            int.tryParse(
-                                              _controllers[f.key]!.text,
-                                            ) ??
-                                            DateTime.now().year;
-                                        setState(() {
-                                          _controllers[f.key]!.text =
-                                              (current + 1).toString();
-                                        });
-                                      },
-                                      child: Icon(
-                                        Icons.keyboard_arrow_up,
-                                        size: 18,
-                                        color: cc,
-                                      ),
-                                    ),
-                                    InkWell(
-                                      onTap: () {
-                                        int current =
-                                            int.tryParse(
-                                              _controllers[f.key]!.text,
-                                            ) ??
-                                            DateTime.now().year;
-                                        setState(() {
-                                          _controllers[f.key]!.text =
-                                              (current - 1).toString();
-                                        });
-                                      },
-                                      child: Icon(
-                                        Icons.keyboard_arrow_down,
-                                        size: 18,
-                                        color: cc,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            ),
-                          );
-                        }
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: TextField(
-                            controller: _controllers[f.key],
-                            decoration: _buildInputDecoration(f, cc),
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                          ),
-                        );
-                      }).toList(),
+              child: Text(
+                'Simpan Perubahan',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  letterSpacing: 0.5,
                 ),
               ),
             ),
-            const SizedBox(height: 20),
-            Container(
-              width: double.infinity,
-              height: 54,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [cc, cc.withValues(alpha: 0.8)],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: cc.withValues(alpha: 0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: ElevatedButton(
-                onPressed: () {
-                  final result = <String, String>{
-                    for (final f in widget.fields)
-                      if (_controllers[f.key]!.text.trim().isNotEmpty)
-                        f.key: _controllers[f.key]!.text.trim(),
-                  };
-                  widget.onSave?.call(result);
-                  HapticFeedback.mediumImpact();
-                  SolariumToast.showSuccess(
-                    context,
-                    'Data telah diperbarui',
-                    fromTop: true,
-                  );
-                  Navigator.pop(context);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  foregroundColor: Colors.white,
-                  shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                  padding: EdgeInsets.zero,
-                ),
-                child: Text(
-                  'Simpan Perubahan',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -779,10 +751,9 @@ class AdminEditSheetState extends State<AdminEditSheet> {
       ),
       prefixIcon: Icon(f.icon, size: 18, color: cc.withValues(alpha: 0.7)),
       filled: true,
-      fillColor:
-          widget.isDark
-              ? Colors.white.withValues(alpha: 0.03)
-              : Colors.black.withValues(alpha: 0.02),
+      fillColor: widget.isDark
+          ? Colors.white.withValues(alpha: 0.03)
+          : Colors.black.withValues(alpha: 0.02),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
@@ -814,10 +785,13 @@ class AdminEditSheetState extends State<AdminEditSheet> {
 class PulseStatusChip extends StatefulWidget {
   final bool isDark;
   final String label;
+  final VoidCallback? onTap;
+
   const PulseStatusChip({
     super.key,
     required this.isDark,
     this.label = 'Aktif',
+    this.onTap,
   });
 
   @override
@@ -850,27 +824,30 @@ class _PulseStatusChipState extends State<PulseStatusChip>
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _opacity,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.green.withValues(alpha: widget.isDark ? 0.15 : 0.08),
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.green.withValues(alpha: 0.1),
-              blurRadius: 4,
-              spreadRadius: 1,
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: FadeTransition(
+        opacity: _opacity,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.green.withValues(alpha: widget.isDark ? 0.15 : 0.08),
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.green.withValues(alpha: 0.1),
+                blurRadius: 4,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: Text(
+            widget.label,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              color: widget.isDark ? Colors.greenAccent : Colors.green.shade800,
             ),
-          ],
-        ),
-        child: Text(
-          widget.label,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 10,
-            fontWeight: FontWeight.w900,
-            color: widget.isDark ? Colors.greenAccent : Colors.green.shade800,
           ),
         ),
       ),

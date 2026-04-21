@@ -50,7 +50,8 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
   late UserRole _selectedRole;
   String _selectedGender = 'Laki-laki';
   String _residency = 'Mukim';
-  String _employmentStatus = 'Tetap';
+  String _employmentType = 'Mentor'; // New Selection: Mentor or Ustadz
+  String _employmentStatus = 'Tetap'; // 'Tetap', 'Honorer', 'Relawan'
 
   @override
   void initState() {
@@ -97,10 +98,11 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
           'whatsapp': _whatsappController.text.trim(),
           'address': _addressController.text.trim(),
           'residency': _residency,
+          'status_kepegawaian': _employmentType, // Mentor / Ustadz
           'expertise': _expertiseController.text.trim(),
           'education': _educationController.text.trim(),
           'certification': _certificationController.text.trim(),
-          'employment_status': _employmentStatus,
+          'employment_status': _employmentStatus, // Tetap / Honorer / Relawan
           'position': _positionController.text.trim(),
           'quota': _quotaController.text.trim(),
         };
@@ -118,22 +120,19 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
 
       final newUser = UserModel(
         id: context.read<AdminCubit>().repository.generateNextId(_selectedRole),
-        name:
-            _selectedRole == UserRole.mentor
-                ? '${_selectedGender == 'Laki-laki' ? 'Ust. ' : 'Usth. '}${_nameController.text.trim()}'
-                : _nameController.text.trim(),
-        email:
-            _selectedRole == UserRole.santri
-                ? null
-                : (emailVal.isEmpty ? null : emailVal),
+        name: _selectedRole == UserRole.mentor
+            ? '${_selectedGender == 'Laki-laki' ? 'Ust. ' : 'Usth. '}${_nameController.text.trim()}'
+            : _nameController.text.trim(),
+        email: _selectedRole == UserRole.santri
+            ? null
+            : (emailVal.isEmpty ? null : emailVal),
         role: _selectedRole,
         personalia: personalia,
       );
 
-      final initialTarget =
-          _selectedRole == UserRole.santri
-              ? _targetController.text.trim()
-              : null;
+      final initialTarget = _selectedRole == UserRole.santri
+          ? _targetController.text.trim()
+          : null;
 
       context.read<AdminCubit>().addUser(newUser, initialTarget: initialTarget);
 
@@ -205,10 +204,9 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
         fontSize: 14,
       ),
       filled: true,
-      fillColor:
-          isDark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.white.withValues(alpha: 0.4),
+      fillColor: isDark
+          ? Colors.white.withValues(alpha: 0.05)
+          : Colors.white.withValues(alpha: 0.4),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(
@@ -324,29 +322,24 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                             controller: _nameController,
                             style: GoogleFonts.plusJakartaSans(fontSize: 14),
                             decoration: _buildInputDecoration(
-                              labelText:
-                                  _selectedRole == UserRole.santri
-                                      ? 'Nama Lengkap'
-                                      : 'Nama Lengkap & Gelar',
-                              hintText:
-                                  _selectedRole == UserRole.santri
-                                      ? 'Ahmad Syafiq'
-                                      : 'Ahmad Syafiq, S.Pd.I.',
+                              labelText: _selectedRole == UserRole.santri
+                                  ? 'Nama Lengkap'
+                                  : 'Nama Lengkap & Gelar',
+                              hintText: _selectedRole == UserRole.santri
+                                  ? 'Ahmad Syafiq'
+                                  : 'Ahmad Syafiq, S.Pd.I.',
                               prefixIcon: Icons.person_outline,
                               isDark: isDark,
                               accentColor: accentColor,
-                              prefixText:
-                                  _selectedRole == UserRole.mentor
-                                      ? (_selectedGender == 'Laki-laki'
-                                          ? 'Ust. '
-                                          : 'Usth. ')
-                                      : null,
+                              prefixText: _selectedRole == UserRole.mentor
+                                  ? (_selectedGender == 'Laki-laki'
+                                      ? 'Ust. '
+                                      : 'Usth. ')
+                                  : null,
                             ),
-                            validator:
-                                (val) =>
-                                    val == null || val.isEmpty
-                                        ? 'Nama wajib diisi'
-                                        : null,
+                            validator: (val) => val == null || val.isEmpty
+                                ? 'Nama wajib diisi'
+                                : null,
                           ),
                           const SizedBox(height: 16),
                         ],
@@ -412,9 +405,8 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               ),
                             ],
                             selected: {_selectedGender},
-                            onSelectionChanged:
-                                (val) =>
-                                    setState(() => _selectedGender = val.first),
+                            onSelectionChanged: (val) =>
+                                setState(() => _selectedGender = val.first),
                             style: SegmentedButton.styleFrom(
                               selectedBackgroundColor: accentColor.withValues(
                                 alpha: 0.1,
@@ -460,21 +452,18 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                             controller: _targetController,
                             readOnly: true,
                             onTap: () {
-                              showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                builder:
-                                    (ctx) => SurahPickerSheet(
-                                      initialValue: _targetController.text,
-                                      onSelected: (val) {
-                                        setState(
-                                          () => _targetController.text = val,
-                                        );
-                                      },
-                                      accentColor: accentColor,
-                                      isDark: isDark,
-                                    ),
+                              AppPopup.sheet(
+                                context,
+                                builder: (ctx) => SurahPickerSheet(
+                                  initialValue: _targetController.text,
+                                  onSelected: (val) {
+                                    setState(
+                                      () => _targetController.text = val,
+                                    );
+                                  },
+                                  accentColor: accentColor,
+                                  isDark: isDark,
+                                ),
                               );
                             },
                             style: GoogleFonts.plusJakartaSans(fontSize: 14),
@@ -492,7 +481,6 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               ),
                             ),
                           ),
-
                           _buildSectionHeader('1. Data Utama', accentColor),
                           TextFormField(
                             controller: _nameController,
@@ -504,11 +492,9 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               accentColor: accentColor,
                               hintText: 'Ahmad Syafiq',
                             ),
-                            validator:
-                                (val) =>
-                                    val == null || val.isEmpty
-                                        ? 'Nama wajib diisi'
-                                        : null,
+                            validator: (val) => val == null || val.isEmpty
+                                ? 'Nama wajib diisi'
+                                : null,
                           ),
                           const SizedBox(height: 16),
                           Row(
@@ -534,11 +520,10 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                                 child: TextFormField(
                                   controller: _santriDobController,
                                   readOnly: true,
-                                  onTap:
-                                      () => _selectDate(
-                                        context,
-                                        _santriDobController,
-                                      ),
+                                  onTap: () => _selectDate(
+                                    context,
+                                    _santriDobController,
+                                  ),
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 14,
                                   ),
@@ -553,7 +538,6 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               ),
                             ],
                           ),
-
                           _buildSectionHeader(
                             '2. Kontak & Keluarga',
                             accentColor,
@@ -594,7 +578,6 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               accentColor: accentColor,
                             ),
                           ),
-
                           _buildSectionHeader(
                             '3. Status Akademik',
                             accentColor,
@@ -615,8 +598,7 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                                 children: [
                                   InkWell(
                                     onTap: () {
-                                      int current =
-                                          int.tryParse(
+                                      int current = int.tryParse(
                                             _santriTahunMasukController.text,
                                           ) ??
                                           DateTime.now().year;
@@ -633,8 +615,7 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                                   ),
                                   InkWell(
                                     onTap: () {
-                                      int current =
-                                          int.tryParse(
+                                      int current = int.tryParse(
                                             _santriTahunMasukController.text,
                                           ) ??
                                           DateTime.now().year;
@@ -658,7 +639,6 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                         // -- Mentor Specific Fields --
                         if (_selectedRole == UserRole.mentor) ...[
                           _buildSectionHeader('1. Data Pribadi', accentColor),
-
                           TextFormField(
                             controller: _nipController,
                             style: GoogleFonts.plusJakartaSans(fontSize: 14),
@@ -670,7 +650,6 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                             ),
                           ),
                           const SizedBox(height: 16),
-
                           Row(
                             children: [
                               Expanded(
@@ -694,9 +673,8 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                                 child: TextFormField(
                                   controller: _dobController,
                                   readOnly: true,
-                                  onTap:
-                                      () =>
-                                          _selectDate(context, _dobController),
+                                  onTap: () =>
+                                      _selectDate(context, _dobController),
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 14,
                                   ),
@@ -711,7 +689,6 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               ),
                             ],
                           ),
-
                           _buildSectionHeader(
                             '2. Kontak & Domisili',
                             accentColor,
@@ -770,7 +747,6 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               if (val != null) setState(() => _residency = val);
                             },
                           ),
-
                           _buildSectionHeader(
                             '3. Akademik & Keahlian',
                             accentColor,
@@ -797,7 +773,46 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               accentColor: accentColor,
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          _buildSectionHeader(
+                            '4. Status Kepegawaian',
+                            accentColor,
+                          ),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<String>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: 'Mentor',
+                                  label: Text('Mentor'),
+                                  icon: Icon(Icons.school_outlined, size: 16),
+                                ),
+                                ButtonSegment(
+                                  value: 'Ustadz',
+                                  label: Text('Ustadz'),
+                                  icon:
+                                      Icon(Icons.person_pin_outlined, size: 16),
+                                ),
+                              ],
+                              selected: {_employmentType},
+                              onSelectionChanged: (val) =>
+                                  setState(() => _employmentType = val.first),
+                              style: SegmentedButton.styleFrom(
+                                selectedBackgroundColor: accentColor.withValues(
+                                  alpha: 0.1,
+                                ),
+                                selectedForegroundColor: accentColor,
+                                textStyle: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                side: BorderSide(
+                                  color:
+                                      isDark ? Colors.white12 : Colors.black12,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
                           TextFormField(
                             controller: _certificationController,
                             style: GoogleFonts.plusJakartaSans(fontSize: 14),
@@ -809,7 +824,6 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               accentColor: accentColor,
                             ),
                           ),
-
                           _buildSectionHeader('4. Data Penugasan', accentColor),
                           DropdownButtonFormField<String>(
                             value: _employmentStatus,

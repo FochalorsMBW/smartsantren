@@ -70,6 +70,35 @@ class MentorCubit extends Cubit<MentorState> {
     }
   }
 
+  // Backward-compatible API used by legacy dialog.
+  void submitRegistrationRequest(
+    dynamic santriOrName, {
+    String? target,
+    Map<String, String>? personalia,
+  }) {
+    if (santriOrName is SantriModel) {
+      addSantriToMyList(santriOrName);
+      return;
+    }
+
+    if (santriOrName is String) {
+      final generatedId = 'santri_${DateTime.now().millisecondsSinceEpoch}';
+      final newSantri = SantriModel(
+        id: generatedId,
+        name: santriOrName,
+        progressList: [],
+        history: [],
+        photoUrl: '',
+        mentorId: mentorId,
+        personalia: {
+          ...?personalia,
+          if (target != null) 'target': target,
+        },
+      );
+      addSantriToMyList(newSantri);
+    }
+  }
+
   void deleteSantri(String id) {
     repository.deleteSantri(id);
     // State will be updated via listener

@@ -36,7 +36,7 @@ class _SantriSholatDialogState extends State<SantriSholatDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = const Color(0xFF1B5E20);
-    final accentColor = isDark ? Colors.blueAccent : primaryColor;
+    final accentColor = isDark ? Colors.greenAccent : primaryColor;
 
     return Dialog(
       backgroundColor: Colors.transparent,

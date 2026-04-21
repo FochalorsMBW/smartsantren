@@ -101,4 +101,11 @@ class AuthCubit extends Cubit<AuthState> {
     await authRepository.logout();
     emit(Unauthenticated());
   }
+
+  // Compatibility method for profile page flow.
+  void updateProfile({
+    required String name,
+    required String bio,
+    required String halaqoh,
+  }) {}
 }

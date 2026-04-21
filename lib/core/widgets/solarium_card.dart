@@ -14,6 +14,7 @@ class SolariumCard extends StatelessWidget {
   final Border? border;
   final List<BoxShadow>? shadows;
   final bool enableBlur;
+  final bool? isLiquid;
   final bool useRepaintBoundary;
   final double? width;
   final double? height;
@@ -31,6 +32,7 @@ class SolariumCard extends StatelessWidget {
     this.border,
     this.shadows,
     this.enableBlur = true,
+    this.isLiquid,
     this.useRepaintBoundary = false,
     this.width,
     this.height,
@@ -39,6 +41,7 @@ class SolariumCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shouldBlur = isLiquid ?? enableBlur;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Solarium warm tint — adapts gracefully to dark mode
@@ -73,7 +76,7 @@ class SolariumCard extends StatelessWidget {
     // Adjust tint for performance mode (slightly more opaque if blur is disabled)
     final effectiveTint =
         tintColor ??
-        (enableBlur
+        (shouldBlur
             ? defaultTint
             : (isDark
                 ? const Color(0xFF1A1A1A).withValues(alpha: 0.75)
@@ -98,7 +101,7 @@ class SolariumCard extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
         child:
-            enableBlur
+            shouldBlur
                 ? BackdropFilter(
                   filter: ImageFilter.blur(
                     sigmaX: blurSigma,

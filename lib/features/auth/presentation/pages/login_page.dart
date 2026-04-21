@@ -1,186 +1,327 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smartsantren/core/widgets/solarium_toast.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/auth_state.dart';
 
+/// Login Page V2 — Premium first impression with staggered entrance animations,
+/// morphing login button, error shake, and animated background.
 class LoginPage extends StatefulWidget {
-  const LoginPage({Key? key}) : super(key: key);
+  const LoginPage({super.key});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage>
-    with SingleTickerProviderStateMixin {
+class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
-  late Animation<Offset> _slideAnim;
+
+  // ─── Staggered Entrance Animations ──────────────────────────────────────
+  late AnimationController _entranceController;
+  late Animation<double> _logoScale;
+  late Animation<double> _logoOpacity;
+  late Animation<double> _cardOpacity;
+  late Animation<Offset> _cardSlide;
+  late Animation<double> _field1Opacity;
+  late Animation<double> _field2Opacity;
+  late Animation<double> _buttonOpacity;
+  late Animation<double> _quickFillOpacity;
+
+  // ─── Background Orb Pulse ──────────────────────────────────────────────
+  late AnimationController _orbController;
+  late Animation<double> _orbPulse;
+
+  // ─── Error Shake ───────────────────────────────────────────────────────
+  late AnimationController _shakeController;
+  late Animation<double> _shakeAnimation;
+
+  // ─── Focus glow ────────────────────────────────────────────────────────
+  final FocusNode _emailFocus = FocusNode();
+  final FocusNode _passwordFocus = FocusNode();
+  bool _emailHasFocus = false;
+  bool _passwordHasFocus = false;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
+
+    // Entrance Animation (1200ms total with staggered intervals)
+    _entranceController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 1400),
     );
-    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
-    _slideAnim = Tween<Offset>(
-      begin: const Offset(0, 0.12),
+
+    _logoScale = Tween<double>(begin: 0.4, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.0, 0.35, curve: Curves.elasticOut),
+      ),
+    );
+
+    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.0, 0.2, curve: Curves.easeOut),
+      ),
+    );
+
+    _cardOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.15, 0.45, curve: Curves.easeOut),
+      ),
+    );
+
+    _cardSlide = Tween<Offset>(
+      begin: const Offset(0, 0.15),
       end: Offset.zero,
     ).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.15, 0.5, curve: Curves.easeOutCubic),
+      ),
     );
-    _animController.forward();
+
+    _field1Opacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.35, 0.55, curve: Curves.easeOut),
+      ),
+    );
+
+    _field2Opacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.45, 0.65, curve: Curves.easeOut),
+      ),
+    );
+
+    _buttonOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.55, 0.75, curve: Curves.easeOut),
+      ),
+    );
+
+    _quickFillOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.7, 1.0, curve: Curves.easeOut),
+      ),
+    );
+
+    // Orb Pulse
+    _orbController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat(reverse: true);
+
+    _orbPulse = Tween<double>(begin: 0.85, end: 1.15).animate(
+      CurvedAnimation(parent: _orbController, curve: Curves.easeInOut),
+    );
+
+    // Error Shake
+    _shakeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+
+    _shakeAnimation = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _shakeController, curve: Curves.elasticIn),
+    );
+
+    // Focus listeners
+    _emailFocus.addListener(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _emailHasFocus = _emailFocus.hasFocus);
+      });
+    });
+    _passwordFocus.addListener(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _passwordHasFocus = _passwordFocus.hasFocus);
+      });
+    });
+
+    // Start entrance
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (mounted) _entranceController.forward();
+    });
   }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
-    _animController.dispose();
+    _entranceController.dispose();
+    _orbController.dispose();
+    _shakeController.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
   void _onLoginPressed() {
     if (_formKey.currentState?.validate() ?? false) {
+      HapticFeedback.mediumImpact();
       context.read<AuthCubit>().login(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
+            _emailController.text.trim(),
+            _passwordController.text,
+          );
+    } else {
+      // Shake animation on validation failure
+      HapticFeedback.heavyImpact();
+      _shakeController.reset();
+      _shakeController.forward();
     }
   }
 
-  void _fillAdminMock() {
-    _emailController.text = 'admin@smartsantren.id';
-    _passwordController.text = 'password123';
-  }
-
-  void _fillMentorMock() {
-    _emailController.text = 'mentor@smartsantren.id';
-    _passwordController.text = 'password123';
-  }
-
-  void _fillSantriMock() {
-    _emailController.text = 'santri@smartsantren.id';
+  void _fillQuickLogin(String email) {
+    HapticFeedback.selectionClick();
+    _emailController.text = email;
     _passwordController.text = 'password123';
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final deepGreen = const Color(0xFF1B5E20);
+    const deepGreen = Color(0xFF1B5E20);
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
       body: BlocListener<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is AuthError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.red,
-              ),
-            );
+            HapticFeedback.heavyImpact();
+            _shakeController.reset();
+            _shakeController.forward();
+            AppPopup.error(context, state.message);
           }
         },
-        child: Stack(
-          children: [
-            // ─── Solarium Background Gradient ──────────────────────────────
-            Positioned.fill(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 500),
-                decoration: BoxDecoration(
-                  gradient:
-                      isDark
-                          ? const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFF1C1917), // Warm charcoal
-                              Color(0xFF292524),
-                              Color(0xFF1C1917),
-                            ],
-                          )
-                          : const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFFF5F5F0), // Soft Sand
-                              Color(0xFFECF9F2), // Mint White
-                              Color(0xFFFAF9F6), // Bone White
-                              Color(0xFFF5F5F0),
-                            ],
-                            stops: [0.0, 0.4, 0.8, 1.0],
-                          ),
-                ),
-              ),
-            ),
+        child: AnimatedBuilder(
+          animation: _entranceController,
+          builder: (context, _) {
+            return Stack(
+              children: [
+                // ─── Animated Background ──────────────────────────────────
+                _buildAnimatedBackground(isDark),
 
-            // ─── Decorative Ambient Light Orbs ─────────────────────────────
-            Positioned(
-              top: -80,
-              left: -60,
-              child: _ambientOrb(
-                size: 280,
-                color:
-                    isDark
-                        ? const Color(0xFF1B5E20).withValues(alpha: 0.3)
-                        : const Color(0xFFD1FAE5).withValues(alpha: 0.5), // Soft Mint
-              ),
-            ),
-            Positioned(
-              bottom: -60,
-              right: -80,
-              child: _ambientOrb(
-                size: 240,
-                color:
-                    isDark
-                        ? const Color(0xFF2E7D32).withValues(alpha: 0.2)
-                        : const Color(0xFFF5F5DC).withValues(alpha: 0.4), // Soft Sand/Beige
-              ),
-            ),
-
-            // ─── Content ───────────────────────────────────────────────────
-            SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 32,
-                  ),
-                  child: FadeTransition(
-                    opacity: _fadeAnim,
-                    child: SlideTransition(
-                      position: _slideAnim,
+                // ─── Content ──────────────────────────────────────────────
+                SafeArea(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 32,
+                      ),
                       child: Column(
                         children: [
-                          // Logo
                           _buildLogoSection(isDark, deepGreen),
                           const SizedBox(height: 40),
-
-                          // Glass Login Card
-                          _buildGlassCard(context, isDark, deepGreen, size),
-
+                          _buildLoginCard(context, isDark, deepGreen, size),
                           const SizedBox(height: 24),
-
-                          // Quick fill buttons (dev helper)
                           _buildQuickFill(isDark, deepGreen),
                         ],
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
+    );
+  }
+
+  Widget _buildAnimatedBackground(bool isDark) {
+    return Stack(
+      children: [
+        // Base gradient
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: isDark
+                  ? const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF1C1917),
+                        Color(0xFF252220),
+                        Color(0xFF1C1917),
+                      ],
+                    )
+                  : const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFFF8FAFC),
+                        Color(0xFFF0FDF4),
+                        Color(0xFFFFF8E7),
+                        Color(0xFFF8FAFC),
+                      ],
+                      stops: [0.0, 0.35, 0.7, 1.0],
+                    ),
+            ),
+          ),
+        ),
+
+        // Pulsing orbs
+        AnimatedBuilder(
+          animation: _orbPulse,
+          builder: (context, _) {
+            return Stack(
+              children: [
+                Positioned(
+                  top: -90,
+                  left: -70,
+                  child: Transform.scale(
+                    scale: _orbPulse.value,
+                    child: _ambientOrb(
+                      size: 300,
+                      color: isDark
+                          ? const Color(0xFF1B5E20).withValues(alpha: 0.3)
+                          : const Color(0xFFD1FAE5).withValues(alpha: 0.5),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: -70,
+                  right: -90,
+                  child: Transform.scale(
+                    scale: 2.0 - _orbPulse.value,
+                    child: _ambientOrb(
+                      size: 260,
+                      color: isDark
+                          ? const Color(0xFF2E7D32).withValues(alpha: 0.2)
+                          : const Color(0xFFFCD34D).withValues(alpha: 0.35),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 300,
+                  right: -30,
+                  child: Transform.scale(
+                    scale: _orbPulse.value * 0.9 + 0.1,
+                    child: _ambientOrb(
+                      size: 140,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.03)
+                          : const Color(0xFF6EE7B7).withValues(alpha: 0.25),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -188,305 +329,502 @@ class _LoginPageState extends State<LoginPage>
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
-        child: Container(color: Colors.transparent),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [color, color.withValues(alpha: 0.0)],
+          stops: const [0.2, 1.0],
+        ),
       ),
     );
   }
 
   Widget _buildLogoSection(bool isDark, Color deepGreen) {
-    return Column(
-      children: [
-        // Logo circle with glass effect
-        ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: Container(
-              width: 88,
-              height: 88,
+    return Opacity(
+      opacity: _logoOpacity.value,
+      child: Transform.scale(
+        scale: _logoScale.value,
+        child: Column(
+          children: [
+            // Logo with gradient background
+            Container(
+              width: 92,
+              height: 92,
               decoration: BoxDecoration(
-                color:
-                    isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.white.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color:
-                      isDark
-                          ? Colors.white.withValues(alpha: 0.15)
-                          : Colors.white.withValues(alpha: 0.8),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isDark
+                      ? [const Color(0xFF2E7D32), const Color(0xFF1B5E20)]
+                      : [deepGreen, const Color(0xFF2E7D32)],
                 ),
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: deepGreen.withValues(alpha: isDark ? 0.4 : 0.25),
+                    blurRadius: 30,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
               ),
-              child: Icon(
+              child: const Icon(
                 Icons.mosque_rounded,
                 size: 48,
-                color: isDark ? Colors.greenAccent : deepGreen,
+                color: Colors.white,
               ),
             ),
-          ),
+            const SizedBox(height: 20),
+            Text(
+              'SmartSantren',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white : deepGreen,
+                letterSpacing: -1.0,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Portal Akademik Pesantren Modern',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13,
+                color: isDark ? Colors.grey.shade400 : const Color(0xFF78716C),
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        Text(
-          'SmartSantren',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 28,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : deepGreen,
-            letterSpacing: -0.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Portal Akademik Pesantren Modern',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 13,
-            color: isDark ? Colors.grey.shade400 : const Color(0xFF78716C),
-            letterSpacing: 0.2,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildGlassCard(
+  Widget _buildLoginCard(
     BuildContext context,
     bool isDark,
     Color deepGreen,
     Size size,
   ) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          width: size.width > 480 ? 460 : double.infinity,
-          padding: const EdgeInsets.all(28),
-          decoration: BoxDecoration(
-            color:
-                isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.72),
+    final accentColor = isDark ? Colors.greenAccent : deepGreen;
+    return AnimatedBuilder(
+      animation: _shakeController,
+      builder: (context, child) {
+        // Shake offset: sin wave that decays
+        final shakeOffset = _shakeAnimation.value > 0
+            ? math.sin(_shakeAnimation.value * math.pi * 4) *
+                8 *
+                (1 - _shakeAnimation.value)
+            : 0.0;
+
+        return Transform.translate(
+          offset: Offset(shakeOffset, 0),
+          child: child,
+        );
+      },
+      child: SlideTransition(
+        position: _cardSlide,
+        child: Opacity(
+          opacity: _cardOpacity.value,
+          child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-              color:
-                  isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : Colors.white.withValues(alpha: 0.9),
-              width: 1.5,
-            ),
-            boxShadow:
-                isDark
-                    ? []
-                    : [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 40,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
-          ),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Masuk ke Akun Anda',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF1C1917),
-                    letterSpacing: -0.3,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                width: size.width > 480 ? 460 : double.infinity,
+                padding: const EdgeInsets.all(28),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.white.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.1)
+                        : Colors.white.withValues(alpha: 0.9),
+                    width: 1.5,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Gunakan email dan password yang terdaftar.',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    color:
-                        isDark ? Colors.grey.shade400 : const Color(0xFF78716C),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Email Field
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  style: GoogleFonts.plusJakartaSans(),
-                  decoration: InputDecoration(
-                    labelText: 'Email',
-                    prefixIcon: const Icon(Icons.email_outlined, size: 20),
-                    filled: true,
-                    fillColor:
-                        isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.white.withValues(alpha: 0.9),
-                  ),
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'Email wajib diisi';
-                    if (!v.contains('@')) return 'Format email tidak valid';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Password Field
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  style: GoogleFonts.plusJakartaSans(),
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline, size: 20),
-                    filled: true,
-                    fillColor:
-                        isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.white.withValues(alpha: 0.9),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        size: 20,
-                      ),
-                      onPressed:
-                          () => setState(
-                            () => _obscurePassword = !_obscurePassword,
+                  boxShadow: isDark
+                      ? []
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 40,
+                            offset: const Offset(0, 12),
                           ),
-                    ),
-                  ),
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'Password wajib diisi';
-                    if (v.length < 6) return 'Password minimal 6 karakter';
-                    return null;
-                  },
+                        ],
                 ),
-                const SizedBox(height: 8),
-
-                // Forgot password link
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () {},
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 4,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Masuk ke Akun Anda',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF1C1917),
+                          letterSpacing: -0.3,
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      'Lupa Password?',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        color: isDark ? Colors.greenAccent : deepGreen,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(height: 4),
+                      Text(
+                        'Gunakan email dan password yang terdaftar.',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          color: isDark
+                              ? Colors.grey.shade400
+                              : const Color(0xFF78716C),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
+                      const SizedBox(height: 28),
 
-                // Login Button
-                BlocBuilder<AuthCubit, AuthState>(
-                  builder: (context, state) {
-                    final isLoading = state is AuthLoading;
-                    return SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor:
-                              isDark ? Colors.greenAccent : deepGreen,
-                          foregroundColor: isDark ? Colors.black : Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                      // Email Field (staggered)
+                      Opacity(
+                        opacity: _field1Opacity.value,
+                        child: _buildFocusField(
+                          controller: _emailController,
+                          focusNode: _emailFocus,
+                          hasFocus: _emailHasFocus,
+                          label: 'Email',
+                          icon: Icons.email_outlined,
+                          isDark: isDark,
+                          deepGreen: deepGreen,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: (v) {
+                            if (v == null || v.isEmpty) {
+                              return 'Email wajib diisi';
+                            }
+                            if (!v.contains('@')) {
+                              return 'Format email tidak valid';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Password Field (staggered)
+                      Opacity(
+                        opacity: _field2Opacity.value,
+                        child: _buildFocusField(
+                          controller: _passwordController,
+                          focusNode: _passwordFocus,
+                          hasFocus: _passwordHasFocus,
+                          label: 'Password',
+                          icon: Icons.lock_outline,
+                          isDark: isDark,
+                          deepGreen: deepGreen,
+                          obscureText: _obscurePassword,
+                          suffixIcon: IconButton(
+                            icon: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              child: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                key: ValueKey(_obscurePassword),
+                                size: 20,
+                              ),
+                            ),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.isEmpty) {
+                              return 'Password wajib diisi';
+                            }
+                            if (v.length < 6) {
+                              return 'Password minimal 6 karakter';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Forgot password
+                      Opacity(
+                        opacity: _field2Opacity.value,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () {},
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
+                              ),
+                            ),
+                            child: Text(
+                              'Lupa Password?',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                color: accentColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
-                        onPressed: isLoading ? null : _onLoginPressed,
-                        child:
-                            isLoading
-                                ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                                : Text(
-                                  'Masuk Sekarang',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
                       ),
-                    );
-                  },
+                      const SizedBox(height: 20),
+
+                      // Login Button (morphing)
+                      Opacity(
+                        opacity: _buttonOpacity.value,
+                        child: _MorphingLoginButton(
+                          isDark: isDark,
+                          deepGreen: deepGreen,
+                          onPressed: _onLoginPressed,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildFocusField({
+    required TextEditingController controller,
+    required FocusNode focusNode,
+    required bool hasFocus,
+    required String label,
+    required IconData icon,
+    required bool isDark,
+    required Color deepGreen,
+    TextInputType? keyboardType,
+    bool obscureText = false,
+    Widget? suffixIcon,
+    String? Function(String?)? validator,
+  }) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: hasFocus
+            ? [
+                BoxShadow(
+                  color: (isDark ? Colors.greenAccent : deepGreen)
+                      .withValues(alpha: 0.15),
+                  blurRadius: 12,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : [],
+      ),
+      child: TextFormField(
+        controller: controller,
+        focusNode: focusNode,
+        keyboardType: keyboardType,
+        obscureText: obscureText,
+        style: GoogleFonts.plusJakartaSans(fontSize: 14),
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            child: Icon(
+              icon,
+              size: 20,
+              color:
+                  hasFocus ? (isDark ? Colors.greenAccent : deepGreen) : null,
+            ),
+          ),
+          suffixIcon: suffixIcon,
+          filled: true,
+          fillColor: isDark
+              ? Colors.white.withValues(alpha: hasFocus ? 0.1 : 0.06)
+              : Colors.white.withValues(alpha: hasFocus ? 1.0 : 0.9),
+        ),
+        validator: validator,
       ),
     );
   }
 
   Widget _buildQuickFill(bool isDark, Color deepGreen) {
     final color = isDark ? Colors.greenAccent : deepGreen;
-    return Column(
-      children: [
-        Text(
-          '— Akses demo cepat —',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 12,
-            color: isDark ? Colors.grey.shade500 : const Color(0xFFA8A29E),
+    return Opacity(
+      opacity: _quickFillOpacity.value,
+      child: Column(
+        children: [
+          Text(
+            '— Akses demo cepat —',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              color: isDark ? Colors.grey.shade500 : const Color(0xFFA8A29E),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _pillButton('Admin', _fillAdminMock, color, isDark),
-            const SizedBox(width: 8),
-            _pillButton('Mentor', _fillMentorMock, color, isDark),
-            const SizedBox(width: 8),
-            _pillButton('Santri', _fillSantriMock, color, isDark),
-          ],
-        ),
-      ],
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _quickPill(
+                'Admin',
+                Icons.admin_panel_settings_outlined,
+                () => _fillQuickLogin('admin@smartsantren.id'),
+                color,
+                isDark,
+              ),
+              _quickPill(
+                'Mentor',
+                Icons.school_outlined,
+                () => _fillQuickLogin('mentor@smartsantren.id'),
+                color,
+                isDark,
+              ),
+              _quickPill(
+                'Santri',
+                Icons.person_outlined,
+                () => _fillQuickLogin('santri@smartsantren.id'),
+                color,
+                isDark,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _pillButton(
+  Widget _quickPill(
     String label,
+    IconData icon,
     VoidCallback onTap,
     Color color,
     bool isDark,
   ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: isDark ? 0.2 : 0.1),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.4)),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: color,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: isDark ? 0.15 : 0.08),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: color.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Morphing login button that transforms between states:
+/// Normal → Loading (shrinks to circle with spinner) → Success (checkmark)
+class _MorphingLoginButton extends StatelessWidget {
+  final bool isDark;
+  final Color deepGreen;
+  final VoidCallback onPressed;
+
+  const _MorphingLoginButton({
+    required this.isDark,
+    required this.deepGreen,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<AuthCubit, AuthState>(
+      builder: (context, state) {
+        final isLoading = state is AuthLoading;
+
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+          height: 54,
+          width: isLoading ? 54 : double.infinity,
+          alignment: Alignment.center,
+          child: SizedBox(
+            width: isLoading ? 54 : double.infinity,
+            height: 54,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOut,
+              child: isLoading
+                  ? Container(
+                      key: const ValueKey('loading'),
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.greenAccent : deepGreen,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: (isDark ? Colors.greenAccent : deepGreen)
+                                .withValues(alpha: 0.35),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      ),
+                    )
+                  : FilledButton(
+                      key: const ValueKey('button'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor:
+                            isDark ? Colors.greenAccent : deepGreen,
+                        foregroundColor: isDark ? Colors.black : Colors.white,
+                        minimumSize: const Size(double.infinity, 54),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: onPressed,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Masuk Sekarang',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward_rounded, size: 18),
+                        ],
+                      ),
+                    ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -9,12 +9,12 @@ class SolariumSearchBar extends StatefulWidget {
   final Duration debounceDuration;
 
   const SolariumSearchBar({
-    Key? key,
+    super.key,
     required this.hintText,
     required this.onChanged,
     this.controller,
     this.debounceDuration = const Duration(milliseconds: 400),
-  }) : super(key: key);
+  });
 
   @override
   State<SolariumSearchBar> createState() => _SolariumSearchBarState();
@@ -36,21 +36,27 @@ class _SolariumSearchBarState extends State<SolariumSearchBar> {
       _controller.dispose();
     }
     // Cancel any active debounce
-    EasyDebounce.cancel('solarium-search-${hashCode}');
+    EasyDebounce.cancel('solarium-search-$hashCode');
     super.dispose();
   }
 
   void _handleChange(String value) {
     if (!_isTyping) {
-      setState(() => _isTyping = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _isTyping = true);
+      });
     }
     EasyDebounce.debounce(
-      'solarium-search-${hashCode}',
+      'solarium-search-$hashCode',
       widget.debounceDuration,
       () {
         if (mounted) {
-          setState(() => _isTyping = false);
-          widget.onChanged(value);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() => _isTyping = false);
+              widget.onChanged(value);
+            }
+          });
         }
       },
     );

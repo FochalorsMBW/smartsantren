@@ -12,7 +12,7 @@ class SolariumConfirmDialog extends StatelessWidget {
   final Color? accentColor;
 
   const SolariumConfirmDialog({
-    Key? key,
+    super.key,
     required this.title,
     required this.content,
     required this.onConfirm,
@@ -20,7 +20,7 @@ class SolariumConfirmDialog extends StatelessWidget {
     this.cancelLabel = 'Periksa Lagi',
     this.icon = Icons.check_circle_outline_rounded,
     this.accentColor,
-  }) : super(key: key);
+  });
 
   static Future<T?> show<T>(
     BuildContext context, {
@@ -52,7 +52,8 @@ class SolariumConfirmDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primaryColor = accentColor ?? (isDark ? Colors.greenAccent : const Color(0xFF1B5E20));
+    final primaryColor =
+        accentColor ?? (isDark ? Colors.greenAccent : const Color(0xFF1B5E20));
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -72,11 +73,7 @@ class SolariumConfirmDialog extends StatelessWidget {
                   color: primaryColor.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  icon,
-                  color: primaryColor,
-                  size: 32,
-                ),
+                child: Icon(icon, color: primaryColor, size: 32),
               ),
               const SizedBox(height: 20),
               Text(

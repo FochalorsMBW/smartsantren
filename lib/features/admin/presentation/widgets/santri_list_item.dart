@@ -13,6 +13,7 @@ class SantriListItem extends StatelessWidget {
   final bool isCompact;
   final bool showAvatar;
   final String? highlightQuery;
+  final bool useSlidable;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onTap;
@@ -25,6 +26,7 @@ class SantriListItem extends StatelessWidget {
     this.isCompact = false,
     this.showAvatar = true,
     this.highlightQuery,
+    this.useSlidable = true,
     required this.onEdit,
     required this.onDelete,
     required this.onTap,
@@ -66,7 +68,8 @@ class SantriListItem extends StatelessWidget {
         onTap: onTap,
         child: Stack(
           children: [
-            Slidable(
+            (useSlidable
+                    ? Slidable(
               key: ValueKey(santri.id),
               // Start action (Edit)
               startActionPane: ActionPane(
@@ -266,7 +269,66 @@ class SantriListItem extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
+            )
+                    : Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 8 : 16,
+                          vertical: isCompact ? 4 : 12,
+                        ),
+                        child: Row(
+                          children: [
+                            if (showAvatar && !isCompact) ...[
+                              CircleAvatar(
+                                radius: 20,
+                                backgroundColor: accentColor.withValues(alpha: 0.1),
+                                backgroundImage:
+                                    santri.photoUrl.isNotEmpty
+                                        ? NetworkImage(santri.photoUrl)
+                                        : null,
+                                child:
+                                    santri.photoUrl.isEmpty
+                                        ? Icon(Icons.person, size: 20, color: accentColor)
+                                        : null,
+                              ),
+                              const SizedBox(width: 14),
+                            ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _SantriNameHighlight(
+                                    name: santri.name,
+                                    isDark: isDark,
+                                    isCompact: isCompact,
+                                    accentColor: accentColor,
+                                    query: highlightQuery,
+                                  ),
+                                  Text(
+                                    santri.id,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: isCompact ? 8 : 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark ? Colors.white38 : Colors.black38,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isCompact)
+                              Container(
+                                width: 5,
+                                height: 5,
+                                decoration: const BoxDecoration(
+                                  color: Colors.greenAccent,
+                                  shape: BoxShape.circle,
+                                ),
+                              )
+                            else
+                              PulseStatusChip(isDark: isDark),
+                          ],
+                        ),
+                      )),
             // 3. Ultimate UX Refinement: Swipe Handle Cue
             if (!isCompact) ...[
               Positioned(

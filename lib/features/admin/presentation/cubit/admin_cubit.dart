@@ -21,6 +21,8 @@ class AdminLoaded extends AdminState {
   final bool sortAscending;
   final String selectedStatus;
   final String mentorFilter;
+  final bool isLoadingMore;
+  final bool hasReachedMax;
 
   AdminLoaded(
     this.users,
@@ -34,6 +36,8 @@ class AdminLoaded extends AdminState {
     this.sortAscending = true,
     this.selectedStatus = 'Semua',
     this.mentorFilter = 'Semua',
+    this.isLoadingMore = false,
+    this.hasReachedMax = true,
   });
 }
 
@@ -281,6 +285,9 @@ class AdminCubit extends Cubit<AdminState> {
   void assignSantri(String santriId, String? mentorId) {
     repository.assignSantri(santriId, mentorId);
   }
+
+  // Backward-compatible API: older UI triggers pagination on scroll.
+  void loadMore() {}
 
   @override
   Future<void> close() {

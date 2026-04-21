@@ -14,6 +14,7 @@ class MentorListItem extends StatelessWidget {
   final bool isDark;
   final Color accentColor;
   final bool isCompact;
+  final bool useSlidable;
   final Function(Map<String, String>)? onSave;
   final VoidCallback? onDelete;
   final VoidCallback? onEdit;
@@ -25,6 +26,7 @@ class MentorListItem extends StatelessWidget {
     required this.isDark,
     required this.accentColor,
     this.isCompact = false,
+    this.useSlidable = true,
     this.onSave,
     this.onDelete,
     this.onEdit,

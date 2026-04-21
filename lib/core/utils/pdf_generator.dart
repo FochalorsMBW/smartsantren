@@ -10,9 +10,11 @@ import '../../features/mentor/data/models/santri_model.dart';
 class PdfGenerator {
   /// Generate and preview a PDF report for Admin Dashboard.
   static Future<void> generateAdminReport(
-    List<SantriModel> santris,
-    BuildContext context,
-  ) async {
+      {List<SantriModel>? santris,
+      BuildContext? context,
+      List<dynamic>? mentors}) async {
+    final safeSantris = santris ?? const <SantriModel>[];
+    final safeContext = context;
     final pdf = pw.Document();
 
     try {
@@ -84,11 +86,11 @@ class PdfGenerator {
                   children: [
                     _buildSummaryBox(
                       'Total Santri Teregistrasi',
-                      santris.length.toString(),
+                      safeSantris.length.toString(),
                     ),
                     _buildSummaryBox(
                       'Rata-rata Progress',
-                      '${_calculateAverageProgress(santris)}%',
+                      '${_calculateAverageProgress(safeSantris)}%',
                     ),
                     _buildSummaryBox('Status Sistem', 'Online / Aktif'),
                   ],
@@ -112,8 +114,8 @@ class PdfGenerator {
                     'Target Hafalan',
                     'Progress (%)',
                   ],
-                  data: List<List<String>>.generate(santris.length, (i) {
-                    final s = santris[i];
+                  data: List<List<String>>.generate(safeSantris.length, (i) {
+                    final s = safeSantris[i];
                     return [
                       (i + 1).toString(),
                       s.name,
@@ -149,18 +151,18 @@ class PdfGenerator {
         name:
             'SmartSantren_Laporan_${DateTime.now().millisecondsSinceEpoch}.pdf',
       );
-      if (context.mounted) {
+      if (safeContext != null && safeContext.mounted) {
         HapticFeedback.mediumImpact();
         SolariumToast.showSuccess(
-          context,
+          safeContext,
           'Laporan berhasil diekspor',
           fromTop: true,
         );
       }
     } catch (e) {
-      if (context.mounted) {
+      if (safeContext != null && safeContext.mounted) {
         SolariumToast.showError(
-          context,
+          safeContext,
           'Gagal mengekspor laporan: ${e.toString().split('\n').first}',
           fromTop: true,
         );

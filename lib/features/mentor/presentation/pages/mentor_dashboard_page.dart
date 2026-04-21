@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,15 +5,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:smartsantren/core/widgets/solarium_background.dart';
 import 'package:smartsantren/core/widgets/solarium_card.dart';
-import 'package:smartsantren/core/theme/theme_cubit.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 import 'package:smartsantren/core/access/access_cubit.dart';
 import '../../../../core/widgets/logout_confirmation_dialog.dart';
+import '../../../../core/widgets/solarium_avatar.dart';
 import '../../../profile/presentation/pages/profile_settings_page.dart';
 import '../../../notifications/presentation/widgets/notification_button.dart';
-import '../../../../core/widgets/solarium_theme_reveal.dart';
-import '../../../../core/widgets/gooey_bottom_nav.dart';
+import 'mentor_settings_page.dart';
 
 // --- DATA DRIVEN CUBIT ---
 import '../../data/models/santri_model.dart';
@@ -29,7 +27,7 @@ import '../widgets/mentor_progress_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:smartsantren/core/widgets/solarium_toast.dart';
 import 'package:smartsantren/core/utils/pdf_generator.dart';
-
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 String _getMentorGreetingName(BuildContext context) {
   final authState = context.read<AuthCubit>().state;
   if (authState is Authenticated && authState.user.name.isNotEmpty) {
@@ -52,6 +50,7 @@ class MentorDashboardPage extends StatefulWidget {
 class _MentorDashboardPageState extends State<MentorDashboardPage> {
   late MentorCubit _mentorCubit;
   String _activeMenu = 'Overview';
+  String _laporanSegment = 'mingguan';
   String _penerimaanFilterPeriod = 'semua';
   String? _penerimaanFilterSantriId;
   String _penerimaanFilterType = 'semua';
@@ -82,6 +81,7 @@ class _MentorDashboardPageState extends State<MentorDashboardPage> {
       value: _mentorCubit,
       child: _MentorDashboardView(
         activeMenu: _activeMenu,
+        laporanSegment: _laporanSegment,
         onMenuSelected: (menu) {
           setState(() {
             _activeMenu = menu;
@@ -89,6 +89,11 @@ class _MentorDashboardPageState extends State<MentorDashboardPage> {
           if (Scaffold.of(context).isDrawerOpen) {
             Navigator.pop(context);
           }
+        },
+        onLaporanSegmentChanged: (segment) {
+          setState(() {
+            _laporanSegment = segment;
+          });
         },
         penerimaanFilterPeriod: _penerimaanFilterPeriod,
         penerimaanFilterSantriId: _penerimaanFilterSantriId,
@@ -107,17 +112,21 @@ class _MentorDashboardPageState extends State<MentorDashboardPage> {
 
 class _MentorDashboardView extends StatelessWidget {
   final String activeMenu;
+  final String laporanSegment;
   final Function(String) onMenuSelected;
+  final ValueChanged<String> onLaporanSegmentChanged;
   final String penerimaanFilterPeriod;
   final String? penerimaanFilterSantriId;
   final String penerimaanFilterType;
   final void Function(String period, String? santriId, String type)
-  onPenerimaanFilterChanged;
+      onPenerimaanFilterChanged;
 
   const _MentorDashboardView({
     Key? key,
     required this.activeMenu,
+    required this.laporanSegment,
     required this.onMenuSelected,
+    required this.onLaporanSegmentChanged,
     this.penerimaanFilterPeriod = 'semua',
     this.penerimaanFilterSantriId,
     this.penerimaanFilterType = 'semua',
@@ -139,33 +148,50 @@ class _MentorDashboardView extends StatelessWidget {
         Navigator.of(context).pop(); // close drawer
       }
     }
+
     return BlocBuilder<AccessCubit, AccessState>(
       builder: (context, access) {
         return Scaffold(
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: true,
           extendBody: true,
-          bottomNavigationBar: AnimatedSize(
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeInOutQuart,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 500),
-              reverseDuration: const Duration(milliseconds: 300),
-              transitionBuilder: (child, anim) => SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 1),
-                  end: Offset.zero,
-                ).animate(CurvedAnimation(parent: anim, curve: Curves.easeInOutQuart)),
-                child: ScaleTransition(
-                  scale: Tween<double>(begin: 0.9, end: 1.0).animate(anim),
-                  child: FadeTransition(opacity: anim, child: child),
+          bottomNavigationBar: isDesktop
+              ? null
+              : CurvedNavigationBar(
+                  index: _mentorNavIndex(activeMenu),
+                  backgroundColor: Colors.transparent,
+                  color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                  buttonBackgroundColor: accentColor,
+                  animationDuration: const Duration(milliseconds: 400),
+                  animationCurve: Curves.easeInOutQuart,
+                  onTap: (i) {
+                    const menus = [
+                      'Overview',
+                      'Daftar Bimbingan',
+                      'Penerimaan Setoran',
+                      'Laporan',
+                      'Settings',
+                    ];
+                    handleMenuSelect(menus[i]);
+                  },
+                  items: List.generate(5, (index) {
+                    final isActive = _mentorNavIndex(activeMenu) == index;
+                    final ic = [
+                      Icons.grid_view_rounded,
+                      Icons.people_rounded,
+                      Icons.how_to_reg_rounded,
+                      Icons.analytics_rounded,
+                      Icons.settings_rounded,
+                    ][index];
+                    return Icon(
+                      ic,
+                      size: 28,
+                      color: isActive
+                          ? (isDark ? Colors.black87 : Colors.white)
+                          : (isDark ? Colors.white54 : Colors.black54),
+                    );
+                  }),
                 ),
-              ),
-              child: isDesktop
-                  ? const SizedBox.shrink()
-                  : _buildBottomNav(isDark, deepGreen, accentColor, handleMenuSelect),
-            ),
-          ),
           // floatingActionButton removed as per user request to avoid redundancy
           body: SolariumBackground(
             child: Row(
@@ -186,14 +212,16 @@ class _MentorDashboardView extends StatelessWidget {
                         position: Tween<Offset>(
                           begin: const Offset(-0.2, 0),
                           end: Offset.zero,
-                        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutQuart)),
+                        ).animate(CurvedAnimation(
+                            parent: anim, curve: Curves.easeOutQuart)),
                         child: child,
                       ),
                     ),
                     child: isDesktop
                         ? KeyedSubtree(
                             key: const ValueKey('sidebar_active'),
-                            child: _buildSidebar(context, isDark, accentColor, handleMenuSelect),
+                            child: _buildSidebar(
+                                context, isDark, accentColor, handleMenuSelect),
                           )
                         : const SizedBox.shrink(key: ValueKey('sidebar_none')),
                   ),
@@ -203,16 +231,22 @@ class _MentorDashboardView extends StatelessWidget {
                 Expanded(
                   child: BlocBuilder<MentorCubit, MentorState>(
                     builder: (context, state) {
-                      bool isLoading = state is MentorLoading || state is MentorInitial;
+                      bool isLoading =
+                          state is MentorLoading || state is MentorInitial;
                       List<SantriModel> santriList = [];
 
                       if (state is MentorLoaded) {
                         santriList = state.santriList;
                       }
 
+                      final heroExpanded =
+                          MediaQuery.sizeOf(context).width < 520
+                              ? 160.0
+                              : 200.0;
+
                       return RefreshIndicator(
-                        onRefresh:
-                            () async => context.read<MentorCubit>().fetchSantriList(),
+                        onRefresh: () async =>
+                            context.read<MentorCubit>().fetchSantriList(),
                         color: accentColor,
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 500),
@@ -232,295 +266,292 @@ class _MentorDashboardView extends StatelessWidget {
                           },
                           child: CustomScrollView(
                             key: ValueKey(activeMenu),
-                          slivers: [
-                        // ── Solarium SliverAppBar with gradient hero ─────────────
-                        SliverAppBar(
-                          pinned: true,
-                          expandedHeight: 200,
-                          backgroundColor: Colors.transparent,
-                          foregroundColor: Colors.white,
-                          automaticallyImplyLeading: false,
-                          leading: null,
-                          actions: [
-                            const NotificationButton(),
-                            // Profile Avatar (Clickable Menu)
-                            PopupMenuButton<String>(
-                              offset: const Offset(0, 50),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              onSelected: (value) {
-                                if (value == 'logout') {
-                                  showDialog(
-                                    context: context,
-                                    builder:
-                                        (dCtx) => LogoutConfirmationDialog(
-                                          onConfirm: () {
-                                            context.read<AuthCubit>().logout();
-                                          },
-                                        ),
-                                  );
-                                }
-                                if (value == 'profile' || value == 'settings') {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const ProfileSettingsPage(),
+                            slivers: [
+                              // ── Solarium SliverAppBar with gradient hero ─────────────
+                              SliverAppBar(
+                                pinned: true,
+                                expandedHeight: heroExpanded,
+                                backgroundColor: Colors.transparent,
+                                foregroundColor: Colors.white,
+                                automaticallyImplyLeading: false,
+                                leading: null,
+                                actions: [
+                                  const NotificationButton(),
+                                  // Profile Avatar (Clickable Menu)
+                                  PopupMenuButton<String>(
+                                    offset: const Offset(0, 50),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
                                     ),
-                                  );
-                                }
-                              },
-                              itemBuilder:
-                                  (ctx) => [
-                                    PopupMenuItem(
-                                      value: 'profile',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.person_outline,
-                                            size: 20,
-                                            color: accentColor,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            'Profil',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'settings',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.settings_outlined,
-                                            size: 20,
-                                            color: accentColor,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            'Settings',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const PopupMenuDivider(),
-                                    PopupMenuItem(
-                                      value: 'logout',
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.logout_rounded,
-                                            size: 20,
-                                            color: Colors.redAccent,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            'Log Out',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 14,
-                                              color: Colors.redAccent,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 12),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white24, width: 2),
-                                ),
-                                child: CircleAvatar(
-                                  radius: 16,
-                                  backgroundImage: ResizeImage(
-                                    const NetworkImage(
-                                      'https://ui-avatars.com/api/?name=Ustadz+Fulan&background=1B5E20&color=fff',
-                                    ),
-                                    width: 96,
-                                    height: 96,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Builder(
-                              builder: (btnCtx) {
-                                return IconButton(
-                                  icon: Icon(
-                                    isDark ? Icons.light_mode : Icons.dark_mode,
-                                    color: Colors.white,
-                                  ),
-                                  onPressed: () async {
-                                    // Trigger reveal from top-right corner as requested
-                                    final revealState = SolariumThemeReveal.of(
-                                      btnCtx,
-                                    );
-                                    if (revealState != null) {
-                                      final size = MediaQuery.of(btnCtx).size;
-                                      await revealState.reveal(
-                                        from: Offset(size.width, 0),
-                                      );
-                                    }
-
-                                    if (btnCtx.mounted) {
-                                      btnCtx.read<ThemeCubit>().setTheme(
-                                        isDark
-                                            ? ThemeMode.light
-                                            : ThemeMode.dark,
-                                      );
-                                    }
-                                  },
-                                );
-                              },
-                            ),
-                          ],
-                          flexibleSpace: FlexibleSpaceBar(
-                            collapseMode: CollapseMode.pin,
-                            background: RepaintBoundary(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors:
-                                        isDark
-                                            ? [
-                                              const Color(
-                                                0xFF1B5E20,
-                                              ).withOpacity(0.85),
-                                              const Color(
-                                                0xFF2E7D32,
-                                              ).withOpacity(0.7),
-                                            ]
-                                            : [
-                                              deepGreen.withOpacity(0.92),
-                                              const Color(
-                                                0xFF388E3C,
-                                              ).withOpacity(0.85),
-                                            ],
-                                  ),
-                                ),
-                                child: Stack(
-                                  children: [
-                                    Positioned(
-                                      right: -40,
-                                      top: -40,
-                                      child: Container(
-                                        width: 200,
-                                        height: 200,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Colors.white.withOpacity(0.06),
-                                        ),
-                                      ),
-                                    ),
-                                    LayoutBuilder(
-                                      builder: (context, constraints) {
-                                        final double expandedHeight = 200.0;
-                                        final double collapsedHeight =
-                                            kToolbarHeight +
-                                            MediaQuery.of(context).padding.top;
-                                        final double currentHeight =
-                                            constraints.maxHeight;
-                                        final double opacity = ((currentHeight -
-                                                    collapsedHeight) /
-                                                (expandedHeight - collapsedHeight))
-                                            .clamp(0.0, 1.0);
-
-                                        return Opacity(
-                                          opacity:
-                                              opacity < 0.3
-                                                  ? 0.0
-                                                  : (opacity - 0.3) / 0.7,
-                                          child: SafeArea(
-                                            child: Padding(
-                                              padding: const EdgeInsets.fromLTRB(
-                                                20,
-                                                16,
-                                                20,
-                                                24,
-                                              ),
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.end,
-                                                children: [
-                                                  // Salam
-                                                  Text(
-                                                    'Assalamu\'alaikum Warahmatullahi Wabarakatuh',
-                                                    style:
-                                                        GoogleFonts.plusJakartaSans(
-                                                          color: Colors.white54,
-                                                          fontSize: 11,
-                                                          fontStyle: FontStyle.italic,
-                                                        ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  // Marhaban greeting (dinamis dari AuthCubit)
-                                                  Text(
-                                                    'Marhaban, ${_getMentorGreetingName(context)}!',
-                                                    style:
-                                                        GoogleFonts.plusJakartaSans(
-                                                          color: Colors.white,
-                                                          fontSize: 22,
-                                                          fontWeight: FontWeight.w800,
-                                                          letterSpacing: -0.5,
-                                                        ),
-                                                  ),
-                                                  const SizedBox(height: 8),
-                                                  // Count info
-                                                  Text(
-                                                    '${santriList.length} Santri Bimbingan',
-                                                    style:
-                                                        GoogleFonts.plusJakartaSans(
-                                                          color: Colors.white70,
-                                                          fontSize: 13,
-                                                          fontWeight: FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
+                                    onSelected: (value) {
+                                      if (value == 'logout') {
+                                        showDialog(
+                                          context: context,
+                                          builder: (dCtx) =>
+                                              LogoutConfirmationDialog(
+                                            onConfirm: () {
+                                              context
+                                                  .read<AuthCubit>()
+                                                  .logout();
+                                            },
                                           ),
                                         );
-                                      },
+                                      }
+                                      if (value == 'profile') {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                const ProfileSettingsPage(),
+                                          ),
+                                        );
+                                      }
+                                      if (value == 'app_settings') {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                const MentorSettingsPage(),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    itemBuilder: (ctx) => [
+                                      PopupMenuItem(
+                                        value: 'profile',
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.person_outline,
+                                              size: 20,
+                                              color: accentColor,
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Text(
+                                              'Profil',
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'app_settings',
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.tune_rounded,
+                                              size: 20,
+                                              color: accentColor,
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Text(
+                                              'Pengaturan Aplikasi',
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const PopupMenuDivider(),
+                                      PopupMenuItem(
+                                        value: 'logout',
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.logout_rounded,
+                                              size: 20,
+                                              color: Colors.redAccent,
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Text(
+                                              'Log Out',
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                fontSize: 14,
+                                                color: Colors.redAccent,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                    child: Container(
+                                      margin: const EdgeInsets.only(right: 12),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                            color: Colors.white24, width: 2),
+                                      ),
+                                      child: SolariumAvatar(
+                                        size: 32,
+                                        name: 'Ustadz Fulan',
+                                        photoUrl:
+                                            'https://ui-avatars.com/api/?name=Ustadz+Fulan&background=1B5E20&color=fff',
+                                        isDark: isDark,
+                                        accentColor: Colors.white,
+                                      ),
                                     ),
-                                  ],
+                                  ),
+                                ],
+                                flexibleSpace: FlexibleSpaceBar(
+                                  collapseMode: CollapseMode.pin,
+                                  background: RepaintBoundary(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: isDark
+                                              ? [
+                                                  const Color(
+                                                    0xFF1B5E20,
+                                                  ).withOpacity(0.85),
+                                                  const Color(
+                                                    0xFF2E7D32,
+                                                  ).withOpacity(0.7),
+                                                ]
+                                              : [
+                                                  deepGreen.withOpacity(0.92),
+                                                  const Color(
+                                                    0xFF388E3C,
+                                                  ).withOpacity(0.85),
+                                                ],
+                                        ),
+                                      ),
+                                      child: Stack(
+                                        children: [
+                                          Positioned(
+                                            right: -40,
+                                            top: -40,
+                                            child: Container(
+                                              width: 200,
+                                              height: 200,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: Colors.white
+                                                    .withOpacity(0.06),
+                                              ),
+                                            ),
+                                          ),
+                                          LayoutBuilder(
+                                            builder: (context, constraints) {
+                                              final double collapsedHeight =
+                                                  kToolbarHeight +
+                                                      MediaQuery.of(context)
+                                                          .padding
+                                                          .top;
+                                              final double currentHeight =
+                                                  constraints.maxHeight;
+                                              final double opacity =
+                                                  ((currentHeight -
+                                                              collapsedHeight) /
+                                                          (heroExpanded -
+                                                              collapsedHeight))
+                                                      .clamp(0.0, 1.0);
+
+                                              return Opacity(
+                                                opacity: opacity < 0.3
+                                                    ? 0.0
+                                                    : (opacity - 0.3) / 0.7,
+                                                child: SafeArea(
+                                                  child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .fromLTRB(
+                                                      20,
+                                                      16,
+                                                      20,
+                                                      24,
+                                                    ),
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment.end,
+                                                      children: [
+                                                        // Salam
+                                                        Text(
+                                                          'Assalamu\'alaikum Warahmatullahi Wabarakatuh',
+                                                          style: GoogleFonts
+                                                              .plusJakartaSans(
+                                                            color:
+                                                                Colors.white70,
+                                                            fontSize: 11,
+                                                            fontStyle: FontStyle
+                                                                .italic,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 4),
+                                                        // Marhaban greeting (dinamis dari AuthCubit)
+                                                        Text(
+                                                          'Marhaban, ${_getMentorGreetingName(context)}!',
+                                                          style: GoogleFonts
+                                                              .plusJakartaSans(
+                                                            color: Colors.white,
+                                                            fontSize: 22,
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                            letterSpacing: -0.5,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 8),
+                                                        // Count info
+                                                        Text(
+                                                          '${santriList.length} Santri Bimbingan',
+                                                          style: GoogleFonts
+                                                              .plusJakartaSans(
+                                                            color:
+                                                                Colors.white70,
+                                                            fontSize: 13,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
+                              // ── Dynamic Content Router (Sliver-based) ───────────────
+                              ..._buildActiveSlivers(
+                                context,
+                                state,
+                                santriList,
+                                isLoading,
+                                isDark,
+                                accentColor,
+                                access,
+                                laporanSegment,
+                                onLaporanSegmentChanged,
+                              ),
+                              const SliverPadding(
+                                  padding: EdgeInsets.only(bottom: 120)),
+                            ],
                           ),
                         ),
-                        // ── Dynamic Content Router (Sliver-based) ───────────────
-                          ..._buildActiveSlivers(
-                            context,
-                            state,
-                            santriList,
-                            isLoading,
-                            isDark,
-                            accentColor,
-                            access,
-                          ),
-                        const SliverPadding(padding: EdgeInsets.only(bottom: 120)),
-                          ],
-                        ),
-                      ),
-                    );
-                },
-              ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
         );
       },
     );
@@ -534,6 +565,8 @@ class _MentorDashboardView extends StatelessWidget {
     bool isDark,
     Color accentColor,
     AccessState access,
+    String laporanSegment,
+    ValueChanged<String> onLaporanSegmentChanged,
   ) {
     switch (activeMenu) {
       case 'Overview':
@@ -570,8 +603,8 @@ class _MentorDashboardView extends StatelessWidget {
           penerimaanFilterType,
           onPenerimaanFilterChanged,
         );
-      case 'Evaluasi Mingguan':
-        return _buildEvaluasiMingguanSlivers(
+      case 'Laporan':
+        return _buildLaporanSlivers(
           context,
           state,
           santriList,
@@ -579,17 +612,16 @@ class _MentorDashboardView extends StatelessWidget {
           isDark,
           accentColor,
           access,
+          laporanSegment,
+          onLaporanSegmentChanged,
         );
-      case 'Rapor Ibadah':
-        return _buildRaporIbadahSlivers(
-          context,
-          state,
-          santriList,
-          isLoading,
-          isDark,
-          accentColor,
-          access,
-        );
+      case 'Settings':
+        return [
+          SliverFillRemaining(
+            hasScrollBody: true,
+            child: MentorSettingsPanel(),
+          ),
+        ];
       default:
         return _buildDaftarBimbinganSlivers(
           context,
@@ -601,6 +633,106 @@ class _MentorDashboardView extends StatelessWidget {
           access,
         );
     }
+  }
+
+  int _mentorNavIndex(String menu) {
+    switch (menu) {
+      case 'Overview':
+        return 0;
+      case 'Daftar Bimbingan':
+        return 1;
+      case 'Penerimaan Setoran':
+        return 2;
+      case 'Laporan':
+        return 3;
+      case 'Settings':
+        return 4;
+      default:
+        return 1;
+    }
+  }
+
+  List<Widget> _buildLaporanSlivers(
+    BuildContext context,
+    MentorState state,
+    List<SantriModel> santriList,
+    bool isLoading,
+    bool isDark,
+    Color accentColor,
+    AccessState access,
+    String laporanSegment,
+    ValueChanged<String> onLaporanSegmentChanged,
+  ) {
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Laporan',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                  color: accentColor,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Evaluasi mingguan dan rapor ibadah per santri',
+                style: GoogleFonts.plusJakartaSans(
+                  color: Colors.grey,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 14),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment<String>(
+                    value: 'mingguan',
+                    label: Text('Minggu ini'),
+                    icon: Icon(Icons.pending_actions_rounded, size: 18),
+                  ),
+                  ButtonSegment<String>(
+                    value: 'rapor',
+                    label: Text('Rapor'),
+                    icon: Icon(Icons.assessment_rounded, size: 18),
+                  ),
+                ],
+                selected: {laporanSegment},
+                onSelectionChanged: (s) {
+                  if (s.isNotEmpty) onLaporanSegmentChanged(s.first);
+                },
+                showSelectedIcon: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+      if (laporanSegment == 'mingguan')
+        ..._buildEvaluasiMingguanSlivers(
+          context,
+          state,
+          santriList,
+          isLoading,
+          isDark,
+          accentColor,
+          access,
+          skipHeader: true,
+        )
+      else
+        ..._buildRaporIbadahSlivers(
+          context,
+          state,
+          santriList,
+          isLoading,
+          isDark,
+          accentColor,
+          access,
+          skipHeader: true,
+        ),
+    ];
   }
 
   // ── OVERVIEW (Opsi 1A: Stat cards + quick actions) ────────────────────────
@@ -637,38 +769,59 @@ class _MentorDashboardView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OverviewStatCard(
-                      label: 'Total Santri',
-                      value: '${santriList.length}',
-                      icon: Icons.people_rounded,
-                      color: accentColor,
-                      isDark: isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _OverviewStatCard(
-                      label: 'Setoran Minggu Ini',
-                      value: '$setoranMingguIni',
-                      icon: Icons.history_edu_rounded,
-                      color: Colors.blue,
-                      isDark: isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _OverviewStatCard(
-                      label: 'Rata-rata Nilai',
-                      value: avgGrade,
-                      icon: Icons.star_rounded,
-                      color: Colors.amber,
-                      isDark: isDark,
-                    ),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, c) {
+                  final narrow = c.maxWidth < 520;
+                  final total = _OverviewStatCard(
+                    label: 'Total Santri',
+                    value: '${santriList.length}',
+                    icon: Icons.people_rounded,
+                    color: accentColor,
+                    isDark: isDark,
+                  );
+                  final setoran = _OverviewStatCard(
+                    label: 'Setoran Minggu Ini',
+                    value: '$setoranMingguIni',
+                    icon: Icons.history_edu_rounded,
+                    color: accentColor,
+                    isDark: isDark,
+                  );
+                  final nilai = _OverviewStatCard(
+                    label: 'Rata-rata Nilai',
+                    value: avgGrade,
+                    icon: Icons.star_rounded,
+                    color: Colors.amber,
+                    isDark: isDark,
+                  );
+                  if (!narrow) {
+                    return Row(
+                      children: [
+                        Expanded(child: total),
+                        const SizedBox(width: 10),
+                        Expanded(child: setoran),
+                        const SizedBox(width: 10),
+                        Expanded(child: nilai),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: total),
+                          const SizedBox(width: 10),
+                          Expanded(child: setoran),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(child: nilai),
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 16),
               Text(
@@ -692,16 +845,16 @@ class _MentorDashboardView extends StatelessWidget {
                         onTap: () {
                           showDialog(
                             context: context,
-                            builder:
-                                (_) => BlocProvider.value(
-                                  value: context.read<MentorCubit>(),
-                                  child: const MentorAddSantriDialog(),
-                                ),
+                            builder: (_) => BlocProvider.value(
+                              value: context.read<MentorCubit>(),
+                              child: const MentorAddSantriDialog(),
+                            ),
                           );
                         },
                       ),
                     ),
-                  if (access.mentorCanEditSantri && access.mentorCanInputSetoran)
+                  if (access.mentorCanEditSantri &&
+                      access.mentorCanInputSetoran)
                     const SizedBox(width: 10),
                   if (access.mentorCanInputSetoran)
                     Expanded(
@@ -710,13 +863,12 @@ class _MentorDashboardView extends StatelessWidget {
                         label: 'Input Setoran',
                         accentColor: accentColor,
                         isDark: isDark,
-                        onTap:
-                            () => _showQuickInputSetoranSheet(
-                              context,
-                              prioritasSantri,
-                              accentColor,
-                              isDark,
-                            ),
+                        onTap: () => _showQuickInputSetoranSheet(
+                          context,
+                          prioritasSantri,
+                          accentColor,
+                          isDark,
+                        ),
                       ),
                     ),
                 ],
@@ -774,11 +926,10 @@ class _MentorDashboardView extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder:
-                              (_) => BlocProvider.value(
-                                value: context.read<MentorCubit>(),
-                                child: SantriDetailPage(santri: santri),
-                              ),
+                          builder: (_) => BlocProvider.value(
+                            value: context.read<MentorCubit>(),
+                            child: SantriDetailPage(santri: santri),
+                          ),
                         ),
                       );
                     },
@@ -789,18 +940,16 @@ class _MentorDashboardView extends StatelessWidget {
                           CircleAvatar(
                             radius: 22,
                             backgroundColor: accentColor.withOpacity(0.12),
-                            backgroundImage:
-                                santri.photoUrl.isNotEmpty
-                                    ? NetworkImage(santri.photoUrl)
-                                    : null,
-                            child:
-                                santri.photoUrl.isEmpty
-                                    ? Icon(
-                                      Icons.person,
-                                      color: accentColor,
-                                      size: 20,
-                                    )
-                                    : null,
+                            backgroundImage: santri.photoUrl.isNotEmpty
+                                ? NetworkImage(santri.photoUrl)
+                                : null,
+                            child: santri.photoUrl.isEmpty
+                                ? Icon(
+                                    Icons.person,
+                                    color: accentColor,
+                                    size: 20,
+                                  )
+                                : null,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -822,6 +971,68 @@ class _MentorDashboardView extends StatelessWidget {
                                     color: Colors.grey,
                                   ),
                                 ),
+                                if (_daysSinceLastSetoranBadge(santri) !=
+                                        null ||
+                                    santri.sholatProgress < 0.7)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        if (_daysSinceLastSetoranBadge(
+                                                santri) !=
+                                            null)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.orange.withOpacity(
+                                                0.15,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              _daysSinceLastSetoranBadge(
+                                                santri,
+                                              )!,
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.orange.shade800,
+                                              ),
+                                            ),
+                                          ),
+                                        if (santri.sholatProgress < 0.7)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.orange.withOpacity(
+                                                0.15,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              'Sholat < 70%',
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.orange.shade800,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -890,87 +1101,76 @@ class _MentorDashboardView extends StatelessWidget {
     bool isDark,
   ) {
     if (santriList.isEmpty) return;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder:
-          (ctx) => Container(
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
+    AppPopup.sheet(
+      context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pilih Santri untuk Input Setoran',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: accentColor,
               ),
             ),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Pilih Santri untuk Input Setoran',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: accentColor,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ...santriList
-                    .take(5)
-                    .map(
-                      (santri) => ListTile(
-                        leading: CircleAvatar(
-                          radius: 18,
-                          backgroundColor: accentColor.withOpacity(0.12),
-                          child: Icon(
-                            Icons.person,
-                            color: accentColor,
-                            size: 18,
-                          ),
-                        ),
-                        title: Text(
-                          santri.name,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Target: ${santri.activeTarget}',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.add_circle_outline,
-                          color: accentColor,
-                        ),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          showDialog<Map<String, dynamic>>(
-                            context: context,
-                            builder:
-                                (_) => MentorProgressDialog(santri: santri),
-                          ).then((result) {
-                            if (result != null && context.mounted) {
-                              context.read<MentorCubit>().updateSantriProgress(
+            const SizedBox(height: 12),
+            ...santriList.take(5).map(
+                  (santri) => ListTile(
+                    leading: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: accentColor.withOpacity(0.12),
+                      child: Icon(
+                        Icons.person,
+                        color: accentColor,
+                        size: 18,
+                      ),
+                    ),
+                    title: Text(
+                      santri.name,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Target: ${santri.activeTarget}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    trailing: Icon(
+                      Icons.add_circle_outline,
+                      color: accentColor,
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showDialog<Map<String, dynamic>>(
+                        context: context,
+                        builder: (_) => MentorProgressDialog(santri: santri),
+                      ).then((result) {
+                        if (result != null && context.mounted) {
+                          context.read<MentorCubit>().updateSantriProgress(
                                 santri.id,
                                 result,
                               );
-                              HapticFeedback.mediumImpact();
-                              SolariumToast.showSuccess(
-                                context,
-                                'Penilaian untuk ${santri.name} berhasil disimpan',
-                                fromTop: true,
-                              );
-                            }
-                          });
-                        },
-                      ),
-                    ),
-              ],
-            ),
-          ),
+                          HapticFeedback.mediumImpact();
+                          SolariumToast.showSuccess(
+                            context,
+                            'Penilaian untuk ${santri.name} berhasil disimpan',
+                            fromTop: true,
+                          );
+                        }
+                      });
+                    },
+                  ),
+                ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1036,132 +1236,49 @@ class _MentorDashboardView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              SizedBox(
-                height: 36,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    _FilterChip(
-                      label: 'Semua',
-                      selected: filterPeriod == 'semua',
-                      onTap:
-                          () => onFilterChanged(
-                            'semua',
-                            filterSantriId,
-                            filterType,
-                          ),
-                      accentColor: accentColor,
-                      isDark: isDark,
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: '7 Hari',
-                      selected: filterPeriod == '7hari',
-                      onTap:
-                          () => onFilterChanged(
-                            '7hari',
-                            filterSantriId,
-                            filterType,
-                          ),
-                      accentColor: accentColor,
-                      isDark: isDark,
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: '30 Hari',
-                      selected: filterPeriod == '30hari',
-                      onTap:
-                          () => onFilterChanged(
-                            '30hari',
-                            filterSantriId,
-                            filterType,
-                          ),
-                      accentColor: accentColor,
-                      isDark: isDark,
-                    ),
-                  ],
+              Text(
+                _penerimaanFilterSummary(
+                  santriList,
+                  filterPeriod,
+                  filterSantriId,
+                  filterType,
+                ),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  color: isDark ? Colors.white60 : Colors.black54,
+                  height: 1.35,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               SizedBox(
-                height: 36,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    _FilterChip(
-                      label: 'Semua Santri',
-                      selected:
-                          filterSantriId == null || filterSantriId.isEmpty,
-                      onTap:
-                          () => onFilterChanged(filterPeriod, null, filterType),
-                      accentColor: accentColor,
-                      isDark: isDark,
+                height: 48,
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _showPenerimaanFilterSheet(
+                    context,
+                    santriList: santriList,
+                    period: filterPeriod,
+                    santriId: filterSantriId,
+                    type: filterType,
+                    accentColor: accentColor,
+                    isDark: isDark,
+                    onApply: onFilterChanged,
+                  ),
+                  icon: Icon(Icons.filter_list_rounded, color: accentColor),
+                  label: Text(
+                    'Filter',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
                     ),
-                    ...santriList.map(
-                      (s) => Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: _FilterChip(
-                          label: s.name.split(' ').first,
-                          selected: filterSantriId == s.id,
-                          onTap:
-                              () => onFilterChanged(
-                                filterPeriod,
-                                s.id,
-                                filterType,
-                              ),
-                          accentColor: accentColor,
-                          isDark: isDark,
-                        ),
-                      ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accentColor,
+                    side: BorderSide(color: accentColor.withOpacity(0.5)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 36,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    _FilterChip(
-                      label: 'Semua Tipe',
-                      selected: filterType == 'semua',
-                      onTap:
-                          () => onFilterChanged(
-                            filterPeriod,
-                            filterSantriId,
-                            'semua',
-                          ),
-                      accentColor: accentColor,
-                      isDark: isDark,
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: 'Ziyadah',
-                      selected: filterType == 'Ziyadah',
-                      onTap:
-                          () => onFilterChanged(
-                            filterPeriod,
-                            filterSantriId,
-                            'Ziyadah',
-                          ),
-                      accentColor: accentColor,
-                      isDark: isDark,
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: 'Muroja\'ah',
-                      selected: filterType == 'Muroja\'ah',
-                      onTap:
-                          () => onFilterChanged(
-                            filterPeriod,
-                            filterSantriId,
-                            'Muroja\'ah',
-                          ),
-                      accentColor: accentColor,
-                      isDark: isDark,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -1185,95 +1302,77 @@ class _MentorDashboardView extends StatelessWidget {
               final santri = allSetoran[index]['santri'] as SantriModel;
               final log = allSetoran[index]['log'] as SetoranLog;
               final gradeColor = _gradeColor(log.grade);
-              const baseDelay = 100;
-              const perItemDelay = 22;
-              return TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: Duration(
-                  milliseconds: baseDelay + (index * perItemDelay),
-                ),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, child) {
-                  return Opacity(
-                    opacity: value,
-                    child: Transform.translate(
-                      offset: Offset(0, (1 - value) * 12),
-                      child: child,
-                    ),
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: SolariumCard(
-                    margin: EdgeInsets.zero,
-                    borderRadius: 20,
-                    enableBlur: false,
-                    useRepaintBoundary: true,
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: accentColor.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.menu_book,
-                            color: accentColor,
-                            size: 20,
-                          ),
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: SolariumCard(
+                  margin: EdgeInsets.zero,
+                  borderRadius: 20,
+                  enableBlur: false,
+                  useRepaintBoundary: true,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: accentColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                santri.name,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              Text(
-                                '${log.surahName} · Ayat ${log.ayat}',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${log.date.day}/${log.date.month}/${log.date.year}',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 11,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ],
-                          ),
+                        child: Icon(
+                          Icons.menu_book,
+                          color: accentColor,
+                          size: 20,
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: gradeColor.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            log.grade,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                              color: gradeColor,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              santri.name,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
                             ),
+                            Text(
+                              '${log.surahName} · Ayat ${log.ayat}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${log.date.day}/${log.date.month}/${log.date.year}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: gradeColor.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          log.grade,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                            color: gradeColor,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               );
@@ -1281,6 +1380,264 @@ class _MentorDashboardView extends StatelessWidget {
           ),
         ),
     ];
+  }
+
+  String _penerimaanFilterSummary(
+    List<SantriModel> santriList,
+    String filterPeriod,
+    String? filterSantriId,
+    String filterType,
+  ) {
+    final periodLabel = filterPeriod == 'semua'
+        ? 'Semua periode'
+        : filterPeriod == '7hari'
+            ? '7 hari terakhir'
+            : '30 hari terakhir';
+    var santriLabel = 'Semua santri';
+    if (filterSantriId != null && filterSantriId.isNotEmpty) {
+      for (final s in santriList) {
+        if (s.id == filterSantriId) {
+          santriLabel = s.name;
+          break;
+        }
+      }
+    }
+    final typeLabel = filterType == 'semua' ? 'Semua tipe' : filterType;
+    return '$periodLabel · $santriLabel · $typeLabel';
+  }
+
+  void _showPenerimaanFilterSheet(
+    BuildContext context, {
+    required List<SantriModel> santriList,
+    required String period,
+    required String? santriId,
+    required String type,
+    required Color accentColor,
+    required bool isDark,
+    required void Function(String period, String? santriId, String type)
+        onApply,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        var localPeriod = period;
+        String? localSantriId = santriId;
+        if (localSantriId != null &&
+            localSantriId.isNotEmpty &&
+            !santriList.any((s) => s.id == localSantriId)) {
+          localSantriId = null;
+        }
+        var localType = type;
+
+        return StatefulBuilder(
+          builder: (ctx, setModal) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+              ),
+              child: Container(
+                height: MediaQuery.sizeOf(ctx).height * 0.72,
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 12),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.withOpacity(0.35),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                      child: Text(
+                        'Filter setoran',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Periode',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: isDark ? Colors.white70 : Colors.black87,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _FilterChip(
+                                  label: 'Semua',
+                                  selected: localPeriod == 'semua',
+                                  onTap: () => setModal(
+                                    () => localPeriod = 'semua',
+                                  ),
+                                  accentColor: accentColor,
+                                  isDark: isDark,
+                                ),
+                                _FilterChip(
+                                  label: '7 Hari',
+                                  selected: localPeriod == '7hari',
+                                  onTap: () => setModal(
+                                    () => localPeriod = '7hari',
+                                  ),
+                                  accentColor: accentColor,
+                                  isDark: isDark,
+                                ),
+                                _FilterChip(
+                                  label: '30 Hari',
+                                  selected: localPeriod == '30hari',
+                                  onTap: () => setModal(
+                                    () => localPeriod = '30hari',
+                                  ),
+                                  accentColor: accentColor,
+                                  isDark: isDark,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              'Santri',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: isDark ? Colors.white70 : Colors.black87,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            DropdownButtonFormField<String?>(
+                              value: localSantriId,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                              ),
+                              hint: const Text('Semua santri'),
+                              items: [
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('Semua santri'),
+                                ),
+                                ...santriList.map(
+                                  (s) => DropdownMenuItem<String?>(
+                                    value: s.id,
+                                    child: Text(
+                                      s.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (v) =>
+                                  setModal(() => localSantriId = v),
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              'Tipe setoran',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: isDark ? Colors.white70 : Colors.black87,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _FilterChip(
+                                  label: 'Semua Tipe',
+                                  selected: localType == 'semua',
+                                  onTap: () =>
+                                      setModal(() => localType = 'semua'),
+                                  accentColor: accentColor,
+                                  isDark: isDark,
+                                ),
+                                _FilterChip(
+                                  label: 'Ziyadah',
+                                  selected: localType == 'Ziyadah',
+                                  onTap: () => setModal(
+                                    () => localType = 'Ziyadah',
+                                  ),
+                                  accentColor: accentColor,
+                                  isDark: isDark,
+                                ),
+                                _FilterChip(
+                                  label: 'Muroja\'ah',
+                                  selected: localType == 'Muroja\'ah',
+                                  onTap: () => setModal(
+                                    () => localType = 'Muroja\'ah',
+                                  ),
+                                  accentColor: accentColor,
+                                  isDark: isDark,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                      child: SizedBox(
+                        height: 48,
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: () {
+                            onApply(localPeriod, localSantriId, localType);
+                            Navigator.pop(ctx);
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: accentColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(
+                            'Terapkan',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Widget _buildEmptyState(IconData icon, String message) {
@@ -1306,7 +1663,7 @@ class _MentorDashboardView extends StatelessWidget {
       case 'A':
         return Colors.green;
       case 'B':
-        return Colors.blue;
+        return Colors.greenAccent.shade700;
       case 'C':
         return Colors.orange;
       case 'D':
@@ -1324,35 +1681,37 @@ class _MentorDashboardView extends StatelessWidget {
     bool isLoading,
     bool isDark,
     Color accentColor,
-    AccessState access,
-  ) {
+    AccessState access, {
+    bool skipHeader = false,
+  }) {
     return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        sliver: SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Evaluasi Mingguan',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  color: accentColor,
+      if (!skipHeader)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Evaluasi Mingguan',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: accentColor,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Rekap kemajuan hafalan & ibadah per minggu',
-                style: GoogleFonts.plusJakartaSans(
-                  color: Colors.grey,
-                  fontSize: 13,
+                const SizedBox(height: 4),
+                Text(
+                  'Rekap kemajuan hafalan & ibadah per minggu',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: Colors.grey,
+                    fontSize: 13,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       if (isLoading)
         _buildLoadingSlivers(accentColor, isDark)
       else if (santriList.isEmpty)
@@ -1368,12 +1727,11 @@ class _MentorDashboardView extends StatelessWidget {
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
               final santri = santriList[index];
-              final weekSetoran =
-                  santri.history
-                      .where(
-                        (h) => DateTime.now().difference(h.date).inDays <= 7,
-                      )
-                      .length;
+              final weekSetoran = santri.history
+                  .where(
+                    (h) => DateTime.now().difference(h.date).inDays <= 7,
+                  )
+                  .length;
               final sholatScore = santri.sholatProgress;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -1538,90 +1896,143 @@ class _MentorDashboardView extends StatelessWidget {
     bool isLoading,
     bool isDark,
     Color accentColor,
-    AccessState access,
-  ) {
+    AccessState access, {
+    bool skipHeader = false,
+  }) {
     return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        sliver: SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Rapor Ibadah',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: accentColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Laporan ibadah & hafalan komprehensif per santri',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: Colors.grey,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (!isLoading && santriList.isNotEmpty)
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap:
-                            () => PdfGenerator.generateMentorReport(
-                              santriList,
-                              context,
-                            ),
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+      if (!skipHeader)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Rapor Ibadah',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                            color: accentColor,
                           ),
-                          decoration: BoxDecoration(
-                            color: accentColor.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: accentColor.withOpacity(0.3),
-                            ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Laporan ibadah & hafalan komprehensif per santri',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: Colors.grey,
+                            fontSize: 13,
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.picture_as_pdf_rounded,
-                                size: 18,
-                                color: accentColor,
+                        ),
+                      ],
+                    ),
+                    if (!isLoading && santriList.isNotEmpty)
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => PdfGenerator.generateMentorReport(
+                            santriList,
+                            context,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accentColor.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: accentColor.withOpacity(0.3),
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Ekspor PDF',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.picture_as_pdf_rounded,
+                                  size: 18,
                                   color: accentColor,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Ekspor PDF',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                    color: accentColor,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+      if (skipHeader && !isLoading && santriList.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          sliver: SliverToBoxAdapter(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => PdfGenerator.generateMentorReport(
+                    santriList,
+                    context,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accentColor.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: accentColor.withOpacity(0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.picture_as_pdf_rounded,
+                          size: 20,
+                          color: accentColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Ekspor PDF',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: accentColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       if (isLoading)
         _buildLoadingSlivers(accentColor, isDark)
       else if (santriList.isEmpty)
@@ -1638,15 +2049,14 @@ class _MentorDashboardView extends StatelessWidget {
             delegate: SliverChildBuilderDelegate((context, index) {
               final santri = santriList[index];
               final totalSetoran = santri.history.length;
-              final avgGrade =
-                  santri.history.isEmpty
-                      ? '-'
-                      : _avgGrade(
-                        santri.history
-                            .map((h) => h.grade)
-                            .whereType<String>()
-                            .toList(),
-                      );
+              final avgGrade = santri.history.isEmpty
+                  ? '-'
+                  : _avgGrade(
+                      santri.history
+                          .map((h) => h.grade)
+                          .whereType<String>()
+                          .toList(),
+                    );
               final sholatTotal = santri.sholatRecords.fold<int>(0, (sum, r) {
                 int count = 0;
                 if (r.isSubuh) count++;
@@ -1657,10 +2067,9 @@ class _MentorDashboardView extends StatelessWidget {
                 return sum + count;
               });
               final sholatMax = santri.sholatRecords.length * 5;
-              final sholatPct =
-                  sholatMax == 0
-                      ? 0
-                      : ((sholatTotal / sholatMax) * 100).round();
+              final sholatPct = sholatMax == 0
+                  ? 0
+                  : ((sholatTotal / sholatMax) * 100).round();
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 14),
@@ -1675,15 +2084,13 @@ class _MentorDashboardView extends StatelessWidget {
                         children: [
                           CircleAvatar(
                             radius: 22,
-                            backgroundImage:
-                                santri.photoUrl.isNotEmpty
-                                    ? NetworkImage(santri.photoUrl)
-                                    : null,
+                            backgroundImage: santri.photoUrl.isNotEmpty
+                                ? NetworkImage(santri.photoUrl)
+                                : null,
                             backgroundColor: accentColor.withOpacity(0.12),
-                            child:
-                                santri.photoUrl.isEmpty
-                                    ? Icon(Icons.person, color: accentColor)
-                                    : null,
+                            child: santri.photoUrl.isEmpty
+                                ? Icon(Icons.person, color: accentColor)
+                                : null,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -1742,7 +2149,7 @@ class _MentorDashboardView extends StatelessWidget {
                           _raporStat(
                             'Setoran',
                             '$totalSetoran sesi',
-                            Colors.blue,
+                            accentColor,
                           ),
                           _raporStat('Sholat', '$sholatPct%', Colors.teal),
                         ],
@@ -1827,26 +2234,23 @@ class _MentorDashboardView extends StatelessWidget {
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(
-                      color:
-                          isDark
-                              ? Colors.white12
-                              : Colors.white.withOpacity(0.6),
+                      color: isDark
+                          ? Colors.white12
+                          : Colors.white.withOpacity(0.6),
                     ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(
-                      color:
-                          isDark
-                              ? Colors.white10
-                              : Colors.white.withOpacity(0.4),
+                      color: isDark
+                          ? Colors.white10
+                          : Colors.white.withOpacity(0.4),
                     ),
                   ),
                   filled: true,
-                  fillColor:
-                      isDark
-                          ? Colors.white.withOpacity(0.07)
-                          : Colors.white.withOpacity(0.4),
+                  fillColor: isDark
+                      ? Colors.white.withOpacity(0.07)
+                      : Colors.white.withOpacity(0.4),
                   hintStyle: GoogleFonts.plusJakartaSans(
                     color: isDark ? Colors.white38 : Colors.black38,
                     fontSize: 14,
@@ -1906,200 +2310,178 @@ class _MentorDashboardView extends StatelessWidget {
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
               final santri = santriList[index];
-              const baseDelay = 120;
-              const perItemDelay = 24;
-              return TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: Duration(
-                  milliseconds: baseDelay + (index * perItemDelay),
-                ),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, child) {
-                  return Opacity(
-                    opacity: value,
-                    child: Transform.translate(
-                      offset: Offset(0, (1 - value) * 16),
-                      child: child,
-                    ),
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: SolariumCard(
-                    margin: EdgeInsets.zero,
-                    padding: EdgeInsets.zero,
-                    borderRadius: 20,
-                    enableBlur: false,
-                    useRepaintBoundary: true,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => BlocProvider.value(
-                                value: context.read<MentorCubit>(),
-                                child: SantriDetailPage(santri: santri),
-                              ),
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SolariumCard(
+                  margin: EdgeInsets.zero,
+                  padding: EdgeInsets.zero,
+                  borderRadius: 20,
+                  enableBlur: false,
+                  useRepaintBoundary: true,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => BlocProvider.value(
+                          value: context.read<MentorCubit>(),
+                          child: SantriDetailPage(santri: santri),
                         ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 24,
-                                backgroundColor:
-                                    isDark
-                                        ? Colors.white12
-                                        : Colors.green.shade100,
-                                backgroundImage:
-                                    santri.photoUrl.isNotEmpty
-                                        ? ResizeImage(
-                                          NetworkImage(santri.photoUrl),
-                                          width: 144,
-                                          height: 144,
-                                        )
-                                        : null,
-                                child:
-                                    santri.photoUrl.isEmpty
-                                        ? Icon(Icons.person, color: accentColor)
-                                        : null,
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      santri.name,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 15,
-                                      ),
+                      ),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 24,
+                              backgroundColor: isDark
+                                  ? Colors.white12
+                                  : Colors.green.shade100,
+                              backgroundImage: santri.photoUrl.isNotEmpty
+                                  ? ResizeImage(
+                                      NetworkImage(santri.photoUrl),
+                                      width: 144,
+                                      height: 144,
+                                    )
+                                  : null,
+                              child: santri.photoUrl.isEmpty
+                                  ? Icon(Icons.person, color: accentColor)
+                                  : null,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    santri.name,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
                                     ),
-                                    const SizedBox(height: 3),
-                                    Row(
-                                      children: [
-                                        Text(
-                                          'Target: ${santri.activeTarget}',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 13,
-                                            color: Colors.grey,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'Target: ${santri.activeTarget}',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 13,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                      if (_daysSinceLastSetoranBadge(
+                                            santri,
+                                          ) !=
+                                          null) ...[
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.orange.withOpacity(
+                                              0.15,
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            _daysSinceLastSetoranBadge(
+                                              santri,
+                                            )!,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.orange.shade800,
+                                            ),
                                           ),
                                         ),
-                                        if (_daysSinceLastSetoranBadge(
-                                              santri,
-                                            ) !=
-                                            null) ...[
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.orange.withOpacity(
-                                                0.15,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              _daysSinceLastSetoranBadge(
-                                                santri,
-                                              )!,
-                                              style:
-                                                  GoogleFonts.plusJakartaSans(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w700,
-                                                    color:
-                                                        Colors.orange.shade800,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
                                       ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: LinearProgressIndicator(
-                                    value: santri.cumulativeProgress,
-                                    backgroundColor:
-                                        isDark
-                                            ? Colors.white12
-                                            : Colors.green.shade100,
-                                    color: accentColor,
-                                    minHeight: 7,
+                                    ],
                                   ),
-                                ),
+                                ],
                               ),
-                              const SizedBox(width: 10),
-                              Text(
-                                '${(santri.cumulativeProgress * 100).toInt()}%',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontWeight: FontWeight.w700,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: santri.cumulativeProgress,
+                                  backgroundColor: isDark
+                                      ? Colors.white12
+                                      : Colors.green.shade100,
                                   color: accentColor,
+                                  minHeight: 7,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () {
-                                    showDialog<Map<String, dynamic>>(
-                                      context: context,
-                                      builder:
-                                          (_) => MentorProgressDialog(
-                                            santri: santri,
-                                          ),
-                                    ).then((result) {
-                                      if (result != null && context.mounted) {
-                                        context
-                                            .read<MentorCubit>()
-                                            .updateSantriProgress(
-                                              santri.id,
-                                              result,
-                                            );
-                                        HapticFeedback.mediumImpact();
-                                        SolariumToast.showSuccess(
-                                          context,
-                                          'Penilaian untuk ${santri.name} berhasil disimpan',
-                                          fromTop: true,
-                                        );
-                                      }
-                                    });
-                                  },
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: accentColor.withOpacity(0.12),
-                                      borderRadius: BorderRadius.circular(10),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              '${(santri.cumulativeProgress * 100).toInt()}%',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w700,
+                                color: accentColor,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () {
+                                  showDialog<Map<String, dynamic>>(
+                                    context: context,
+                                    builder: (_) => MentorProgressDialog(
+                                      santri: santri,
                                     ),
-                                    child: Icon(
-                                      Icons.add_task_rounded,
-                                      size: 20,
-                                      color: accentColor,
-                                    ),
+                                  ).then((result) {
+                                    if (result != null && context.mounted) {
+                                      context
+                                          .read<MentorCubit>()
+                                          .updateSantriProgress(
+                                            santri.id,
+                                            result,
+                                          );
+                                      HapticFeedback.mediumImpact();
+                                      SolariumToast.showSuccess(
+                                        context,
+                                        'Penilaian untuk ${santri.name} berhasil disimpan',
+                                        fromTop: true,
+                                      );
+                                    }
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: accentColor.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    Icons.add_task_rounded,
+                                    size: 22,
+                                    color: accentColor,
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -2128,10 +2510,9 @@ class _MentorDashboardView extends StatelessWidget {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color:
-                            isDark
-                                ? Colors.white12
-                                : Colors.black.withOpacity(0.05),
+                        color: isDark
+                            ? Colors.white12
+                            : Colors.black.withOpacity(0.05),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -2144,10 +2525,9 @@ class _MentorDashboardView extends StatelessWidget {
                             height: 14,
                             width: 140,
                             decoration: BoxDecoration(
-                              color:
-                                  isDark
-                                      ? Colors.white12
-                                      : Colors.black.withOpacity(0.05),
+                              color: isDark
+                                  ? Colors.white12
+                                  : Colors.black.withOpacity(0.05),
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
@@ -2156,10 +2536,9 @@ class _MentorDashboardView extends StatelessWidget {
                             height: 11,
                             width: 90,
                             decoration: BoxDecoration(
-                              color:
-                                  isDark
-                                      ? Colors.white12
-                                      : Colors.black.withOpacity(0.05),
+                              color: isDark
+                                  ? Colors.white12
+                                  : Colors.black.withOpacity(0.05),
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
@@ -2172,10 +2551,9 @@ class _MentorDashboardView extends StatelessWidget {
                 Container(
                   height: 7,
                   decoration: BoxDecoration(
-                    color:
-                        isDark
-                            ? Colors.white12
-                            : Colors.black.withOpacity(0.05),
+                    color: isDark
+                        ? Colors.white12
+                        : Colors.black.withOpacity(0.05),
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
@@ -2184,78 +2562,6 @@ class _MentorDashboardView extends StatelessWidget {
           ),
         );
       }, childCount: 5),
-    );
-  }
-
-  int _getCurrentIndex(String menu) {
-    if (menu == 'Overview') return 0;
-    if (menu == 'Daftar Bimbingan' || menu == 'Penerimaan Setoran') return 1;
-    if (menu == 'Evaluasi Mingguan' || menu == 'Rapor Ibadah') return 2;
-    return 3;
-  }
-
-  Widget _buildBottomNav(
-    bool isDark,
-    Color deepGreen,
-    Color accentColor,
-    Function(String) onSelect,
-  ) {
-    return GooeyBottomNav(
-      currentIndex: _getCurrentIndex(activeMenu),
-      onIndexChanged: (index) {
-        final menus = [
-          'Overview',
-          'Daftar Bimbingan',
-          'Evaluasi Mingguan',
-          'Settings',
-        ];
-        onSelect(menus[index]);
-      },
-      onSubMenuSelected: (index, label) => onSelect(label),
-      accentColor: accentColor,
-      isDark: isDark,
-      items: [
-        GooeyNavItem(
-          icon: Icons.grid_view_rounded,
-          selectedIcon: Icons.grid_view_rounded,
-          label: 'Beranda',
-        ),
-        GooeyNavItem(
-          icon: Icons.people_rounded,
-          selectedIcon: Icons.people_rounded,
-          label: 'Bimbingan',
-          subMenu: const [
-            GooeySubMenuItem(
-              icon: Icons.list_alt_rounded,
-              label: 'Daftar Bimbingan',
-            ),
-            GooeySubMenuItem(
-              icon: Icons.how_to_reg_rounded,
-              label: 'Penerimaan Setoran',
-            ),
-          ],
-        ),
-        GooeyNavItem(
-          icon: Icons.analytics_rounded,
-          selectedIcon: Icons.analytics_rounded,
-          label: 'Laporan',
-          subMenu: const [
-            GooeySubMenuItem(
-              icon: Icons.pending_actions_rounded,
-              label: 'Evaluasi Mingguan',
-            ),
-            GooeySubMenuItem(
-              icon: Icons.assessment_rounded,
-              label: 'Rapor Ibadah',
-            ),
-          ],
-        ),
-        GooeyNavItem(
-          icon: Icons.settings_rounded,
-          selectedIcon: Icons.settings_rounded,
-          label: 'Opsi',
-        ),
-      ],
     );
   }
 
@@ -2303,28 +2609,28 @@ class _MentorDashboardView extends StatelessWidget {
           onTap: () => onTap('Overview'),
           accentColor: accentColor,
         ),
-
-        // ── BIMBINGAN SECTION ──
-        _buildExpansionMenu(
-          context: context,
+        _buildDrawerItem(
           isDark: isDark,
           icon: Icons.people_rounded,
-          title: 'Bimbingan Santri',
-          subMenus: ['Daftar Bimbingan', 'Penerimaan Setoran'],
-          activeMenu: activeMenu,
-          onMenuSelected: onTap,
+          title: 'Daftar Bimbingan',
+          isActive: activeMenu == 'Daftar Bimbingan',
+          onTap: () => onTap('Daftar Bimbingan'),
           accentColor: accentColor,
         ),
-
-        // ── LAPORAN SECTION ──
-        _buildExpansionMenu(
-          context: context,
+        _buildDrawerItem(
+          isDark: isDark,
+          icon: Icons.fact_check_rounded,
+          title: 'Penerimaan Setoran',
+          isActive: activeMenu == 'Penerimaan Setoran',
+          onTap: () => onTap('Penerimaan Setoran'),
+          accentColor: accentColor,
+        ),
+        _buildDrawerItem(
           isDark: isDark,
           icon: Icons.analytics_rounded,
-          title: 'Laporan & Evaluasi',
-          subMenus: ['Evaluasi Mingguan', 'Rapor Ibadah'],
-          activeMenu: activeMenu,
-          onMenuSelected: onTap,
+          title: 'Laporan',
+          isActive: activeMenu == 'Laporan',
+          onTap: () => onTap('Laporan'),
           accentColor: accentColor,
         ),
 
@@ -2339,7 +2645,7 @@ class _MentorDashboardView extends StatelessWidget {
         _buildDrawerItem(
           isDark: isDark,
           icon: Icons.settings_rounded,
-          title: 'Settings',
+          title: 'Pengaturan',
           isActive: activeMenu == 'Settings',
           onTap: () => onTap('Settings'),
           accentColor: accentColor,
@@ -2364,64 +2670,6 @@ class _MentorDashboardView extends StatelessWidget {
     );
   }
 
-  Widget _buildExpansionMenu({
-    required BuildContext context,
-    required bool isDark,
-    required IconData icon,
-    required String title,
-    required List<String> subMenus,
-    required String activeMenu,
-    required Function(String) onMenuSelected,
-    required Color accentColor,
-  }) {
-    final isAnyActive = subMenus.contains(activeMenu);
-    return Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        leading: Icon(
-          icon,
-          color: isAnyActive
-              ? accentColor
-              : (isDark ? Colors.white70 : Colors.black54),
-        ),
-        title: Text(
-          title,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 14,
-            fontWeight: isAnyActive ? FontWeight.w700 : FontWeight.w500,
-            color: isAnyActive
-                ? (isDark ? Colors.white : const Color(0xFF1C1917))
-                : (isDark ? Colors.white70 : Colors.black87),
-          ),
-        ),
-        iconColor: isDark ? Colors.white70 : Colors.black54,
-        collapsedIconColor: isDark ? Colors.white70 : Colors.black54,
-      shape: const Border(), // remove dividers
-      collapsedShape: const Border(),
-      initiallyExpanded: isAnyActive,
-      children:
-          subMenus.map((subMenu) {
-            final isActive = activeMenu == subMenu;
-            return ListTile(
-              contentPadding: const EdgeInsets.only(left: 64, right: 16),
-              title: Text(
-                subMenu,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                  color: isActive
-                      ? (isDark ? Colors.white : const Color(0xFF1C1917))
-                      : (isDark ? Colors.white60 : Colors.black54),
-                ),
-              ),
-              selected: isActive,
-              onTap: () => onMenuSelected(subMenu),
-            );
-          }).toList(),
-      ),
-    );
-  }
-
   Widget _buildDrawerItem({
     required bool isDark,
     required IconData icon,
@@ -2439,7 +2687,8 @@ class _MentorDashboardView extends StatelessWidget {
           duration: const Duration(milliseconds: 300),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: isActive ? accentColor.withOpacity(0.12) : Colors.transparent,
+            color:
+                isActive ? accentColor.withOpacity(0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -2599,20 +2848,18 @@ class _FilterChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color:
-                selected
-                    ? accentColor
-                    : (isDark
-                        ? Colors.white12
-                        : Colors.black.withOpacity(0.05)),
+            color: selected
+                ? accentColor
+                : (isDark ? Colors.white12 : Colors.black.withOpacity(0.05)),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color:
-                  selected
-                      ? accentColor
-                      : (isDark ? Colors.white24 : Colors.black12),
+              color: selected
+                  ? accentColor
+                  : (isDark ? Colors.white24 : Colors.black12),
             ),
           ),
           child: Center(
@@ -2621,10 +2868,9 @@ class _FilterChip extends StatelessWidget {
               style: GoogleFonts.plusJakartaSans(
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
-                color:
-                    selected
-                        ? (isDark ? Colors.black : Colors.white)
-                        : (isDark ? Colors.white70 : Colors.black87),
+                color: selected
+                    ? (isDark ? Colors.black : Colors.white)
+                    : (isDark ? Colors.white70 : Colors.black87),
               ),
             ),
           ),

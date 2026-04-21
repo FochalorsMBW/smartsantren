@@ -16,8 +16,9 @@ import 'package:smartsantren/features/profile/presentation/pages/profile_setting
 import 'package:smartsantren/core/widgets/logout_confirmation_dialog.dart';
 import '../cubit/santri_cubit.dart';
 import '../cubit/santri_dashboard_state.dart';
-import 'package:smartsantren/core/widgets/gooey_bottom_nav.dart';
-import 'package:smartsantren/core/widgets/solarium_theme_reveal.dart';
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
+import 'package:smartsantren/core/widgets/solarium_toast.dart';
+
 
 class SantriDashboardPage extends StatefulWidget {
   const SantriDashboardPage({Key? key}) : super(key: key);
@@ -28,6 +29,7 @@ class SantriDashboardPage extends StatefulWidget {
 
 class _SantriDashboardPageState extends State<SantriDashboardPage> {
   int _currentIndex = 0;
+  int _prevIndex = 0;
   final PageController _pageController = PageController();
 
   @override
@@ -35,6 +37,7 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
     _pageController.dispose();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SantriCubit, SantriDashboardState>(
@@ -63,8 +66,13 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
     final isDesktop = MediaQuery.of(context).size.width > 800;
 
     void handleMenuSelect(int index) {
-      setState(() {
-        _currentIndex = index;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _prevIndex = _currentIndex;
+            _currentIndex = index;
+          });
+        }
       });
     }
 
@@ -82,15 +90,17 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
             position: Tween<Offset>(
               begin: const Offset(0, 1),
               end: Offset.zero,
-            ).animate(CurvedAnimation(parent: anim, curve: Curves.easeInOutQuart)),
+            ).animate(
+                CurvedAnimation(parent: anim, curve: Curves.easeInOutQuart)),
             child: ScaleTransition(
               scale: Tween<double>(begin: 0.9, end: 1.0).animate(anim),
               child: FadeTransition(opacity: anim, child: child),
             ),
           ),
-          child: isDesktop 
+          child: isDesktop
               ? const SizedBox.shrink()
-              : _buildBottomNav(isDark, deepGreen, accentColor, handleMenuSelect),
+              : _buildBottomNav(
+                  isDark, deepGreen, accentColor, handleMenuSelect),
         ),
       ),
       body: SolariumBackground(
@@ -114,14 +124,16 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
                       position: Tween<Offset>(
                         begin: const Offset(-0.2, 0),
                         end: Offset.zero,
-                      ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutQuart)),
+                      ).animate(CurvedAnimation(
+                          parent: anim, curve: Curves.easeOutQuart)),
                       child: child,
                     ),
                   ),
                   child: isDesktop
                       ? KeyedSubtree(
                           key: const ValueKey('sidebar_active'),
-                          child: _buildSidebar(context, isDark, accentColor, handleMenuSelect),
+                          child: _buildSidebar(
+                              context, isDark, accentColor, handleMenuSelect),
                         )
                       : const SizedBox.shrink(key: ValueKey('sidebar_none')),
                 ),
@@ -132,14 +144,20 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 500),
-                switchInCurve: Curves.easeOutQuart,
-                switchOutCurve: Curves.easeInQuart,
+                switchInCurve: Curves.easeInOutCubicEmphasized,
+                switchOutCurve: Curves.easeInOutCubicEmphasized,
                 transitionBuilder: (child, animation) {
+                  final bool isEntering = child.key == ValueKey(_currentIndex);
+                  final bool goingRight = _currentIndex >= _prevIndex;
+
+                  double beginX = goingRight ? 0.15 : -0.15;
+                  if (!isEntering) beginX = -beginX;
+
                   return FadeTransition(
                     opacity: animation,
                     child: SlideTransition(
                       position: Tween<Offset>(
-                        begin: const Offset(0.02, 0),
+                        begin: Offset(beginX, 0),
                         end: Offset.zero,
                       ).animate(animation),
                       child: child,
@@ -149,136 +167,15 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
                 child: CustomScrollView(
                   key: ValueKey(_currentIndex),
                   slivers: [
-                    SliverAppBar(
-                      pinned: true,
-                      expandedHeight: 280,
-                      backgroundColor: Colors.transparent,
-                      foregroundColor: Colors.white,
-                      automaticallyImplyLeading: false,
-                      leading: null,
-                      actions: [
-                        Builder(
-                          builder: (btnCtx) {
-                            return IconButton(
-                              icon: Icon(
-                                isDark ? Icons.light_mode : Icons.dark_mode,
-                                color: Colors.white,
-                              ),
-                              onPressed: () async {
-                                // Trigger reveal from top-right corner as requested
-                                final revealState = SolariumThemeReveal.of(
-                                  btnCtx,
-                                );
-                                if (revealState != null) {
-                                  final size = MediaQuery.of(btnCtx).size;
-                                  await revealState.reveal(
-                                    from: Offset(size.width, 0),
-                                  );
-                                }
-
-                                if (btnCtx.mounted) {
-                                  btnCtx.read<ThemeCubit>().setTheme(
-                                    isDark ? ThemeMode.light : ThemeMode.dark,
-                                  );
-                                }
-                              },
-                            );
-                          },
-                        ),
-                        PopupMenuButton<String>(
-                          offset: const Offset(0, 50),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          onSelected: (value) {
-                            if (value == 'logout') {
-                              showDialog(
-                                context: context,
-                                builder:
-                                    (dCtx) => LogoutConfirmationDialog(
-                                      onConfirm: () => context.read<AuthCubit>().logout(),
-                                    ),
-                              );
-                            }
-                            if (value == 'profile' || value == 'settings') {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const ProfileSettingsPage(),
-                                ),
-                              );
-                            }
-                          },
-                          itemBuilder:
-                              (ctx) => [
-                                PopupMenuItem(
-                                  value: 'profile',
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.person_outline,
-                                        size: 20,
-                                        color: accentColor,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Text(
-                                        'Profil Saya',
-                                        style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const PopupMenuDivider(),
-                                PopupMenuItem(
-                                  value: 'logout',
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.logout_rounded,
-                                        size: 20,
-                                        color: Colors.redAccent,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Text(
-                                        'Log Out',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 14,
-                                          color: Colors.redAccent,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 12),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white24, width: 2),
-                            ),
-                            child: CircleAvatar(
-                              radius: 16,
-                              backgroundImage: NetworkImage(
-                                'https://ui-avatars.com/api/?name=${santri.name}&background=1B5E20&color=fff',
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                      flexibleSpace: FlexibleSpaceBar(
-                        collapseMode: CollapseMode.pin,
-                        background: _buildHeroHeader(
-                          context,
-                          isDark,
-                          deepGreen,
-                          accentColor,
-                          santri,
-                        ),
-                      ),
-                    ),
-                    if (_currentIndex == 0) ..._buildSliverHafalan(context, isDark, accentColor, santri),
-                    if (_currentIndex == 1) ..._buildSliverTadarus(context, isDark, accentColor, santri),
-                    if (_currentIndex == 2) ..._buildSliverSholat(context, isDark, accentColor, santri),
+                    if (_currentIndex == 0)
+                      ..._buildSliverHafalan(
+                          context, isDark, accentColor, santri),
+                    if (_currentIndex == 1)
+                      ..._buildSliverTadarus(
+                          context, isDark, accentColor, santri),
+                    if (_currentIndex == 2)
+                      ..._buildSliverSholat(
+                          context, isDark, accentColor, santri),
                     const SliverPadding(padding: EdgeInsets.only(bottom: 150)),
                   ],
                 ),
@@ -296,28 +193,29 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
     Color accentColor,
     Function(int) onSelect,
   ) {
-    return GooeyBottomNav(
-      currentIndex: _currentIndex,
-      onIndexChanged: onSelect,
-      accentColor: accentColor,
-      isDark: isDark,
-      items: [
-        GooeyNavItem(
-          icon: Icons.menu_book_rounded,
-          selectedIcon: Icons.menu_book_rounded,
-          label: 'Hafalan',
-        ),
-        GooeyNavItem(
-          icon: Icons.chrome_reader_mode_rounded,
-          selectedIcon: Icons.chrome_reader_mode_rounded,
-          label: 'Tadarus',
-        ),
-        GooeyNavItem(
-          icon: Icons.mosque_rounded,
-          selectedIcon: Icons.mosque_rounded,
-          label: 'Sholat',
-        ),
-      ],
+    return CurvedNavigationBar(
+      index: _currentIndex,
+      onTap: onSelect,
+      backgroundColor: Colors.transparent,
+      color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      buttonBackgroundColor: accentColor,
+      animationDuration: const Duration(milliseconds: 400),
+      animationCurve: Curves.easeInOutQuart,
+      items: List.generate(3, (index) {
+        final isActive = _currentIndex == index;
+        final ic = [
+          Icons.menu_book_rounded,
+          Icons.chrome_reader_mode_rounded,
+          Icons.mosque_rounded,
+        ][index];
+        return Icon(
+          ic,
+          size: 28,
+          color: isActive
+              ? (isDark ? Colors.black87 : Colors.white)
+              : (isDark ? Colors.white54 : Colors.black54),
+        );
+      }),
     );
   }
 
@@ -398,10 +296,9 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
           onTap: () {
             showDialog(
               context: context,
-              builder:
-                  (dCtx) => LogoutConfirmationDialog(
-                    onConfirm: () => context.read<AuthCubit>().logout(),
-                  ),
+              builder: (dCtx) => LogoutConfirmationDialog(
+                onConfirm: () => context.read<AuthCubit>().logout(),
+              ),
             );
           },
           accentColor: Colors.redAccent,
@@ -425,20 +322,18 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
     return ExpansionTile(
       leading: Icon(
         icon,
-        color:
-            isAnyActive
-                ? accentColor
-                : (isDark ? Colors.white70 : Colors.black54),
+        color: isAnyActive
+            ? accentColor
+            : (isDark ? Colors.white70 : Colors.black54),
       ),
       title: Text(
         title,
         style: GoogleFonts.plusJakartaSans(
           fontSize: 14,
           fontWeight: isAnyActive ? FontWeight.w700 : FontWeight.w500,
-          color:
-              isAnyActive
-                  ? (isDark ? Colors.white : charcoal)
-                  : (isDark ? Colors.white70 : Colors.black87),
+          color: isAnyActive
+              ? (isDark ? Colors.white : charcoal)
+              : (isDark ? Colors.white70 : Colors.black87),
         ),
       ),
       iconColor: isDark ? Colors.white70 : Colors.black45,
@@ -446,28 +341,26 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
       shape: const Border(),
       collapsedShape: const Border(),
       initiallyExpanded: isAnyActive,
-      children:
-          subMenus.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final label = entry.value;
-            final isActive = currentIndex == idx;
-            return ListTile(
-              contentPadding: const EdgeInsets.only(left: 64, right: 16),
-              title: Text(
-                label,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                  color:
-                      isActive
-                          ? (isDark ? Colors.white : charcoal)
-                          : (isDark ? Colors.white60 : Colors.black54),
-                ),
-              ),
-              selected: isActive,
-              onTap: () => onIndexChanged(idx),
-            );
-          }).toList(),
+      children: subMenus.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final label = entry.value;
+        final isActive = currentIndex == idx;
+        return ListTile(
+          contentPadding: const EdgeInsets.only(left: 64, right: 16),
+          title: Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+              color: isActive
+                  ? (isDark ? Colors.white : charcoal)
+                  : (isDark ? Colors.white60 : Colors.black54),
+            ),
+          ),
+          selected: isActive,
+          onTap: () => onIndexChanged(idx),
+        );
+      }).toList(),
     );
   }
 
@@ -489,10 +382,9 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
           duration: const Duration(milliseconds: 300),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color:
-                isActive
-                    ? accentColor.withOpacity(isDark ? 0.12 : 0.08)
-                    : Colors.transparent,
+            color: isActive
+                ? accentColor.withOpacity(isDark ? 0.12 : 0.08)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -500,10 +392,9 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
               Icon(
                 icon,
                 size: 22,
-                color:
-                    isActive
-                        ? accentColor
-                        : (isDark ? Colors.white60 : Colors.black45),
+                color: isActive
+                    ? accentColor
+                    : (isDark ? Colors.white60 : Colors.black45),
               ),
               const SizedBox(width: 16),
               Text(
@@ -511,10 +402,9 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 14,
                   fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                  color:
-                      isActive
-                          ? (isDark ? Colors.white : charcoal)
-                          : (isDark ? Colors.white60 : Colors.black87),
+                  color: isActive
+                      ? (isDark ? Colors.white : charcoal)
+                      : (isDark ? Colors.white60 : Colors.black87),
                 ),
               ),
             ],
@@ -524,342 +414,312 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
     );
   }
 
-  List<Widget> _buildSliverHafalan(BuildContext context, bool isDark, Color accentColor, SantriModel santri) {
-    return [
-      _buildHafalanTab(context, isDark, accentColor, santri),
-    ];
-  }
-
-  List<Widget> _buildSliverTadarus(BuildContext context, bool isDark, Color accentColor, SantriModel santri) {
-    return [
-      _buildTadarusTab(context, isDark, accentColor, santri),
-    ];
-  }
-
-  List<Widget> _buildSliverSholat(BuildContext context, bool isDark, Color accentColor, SantriModel santri) {
-    return [
-      _buildSholatTab(context, isDark, accentColor, santri),
-    ];
-  }
-
-  Widget _buildTadarusTab(
+  List<Widget> _buildSliverTadarus(
     BuildContext context,
     bool isDark,
     Color accentColor,
     SantriModel santri,
   ) {
-    return CustomScrollView(
-      slivers: [
-        // ─── Stat Cards Tadarus ──────────────────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Row(
+    return [
+      // ─── Stat Cards Tadarus ──────────────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Row(
+            children: [
+              _statCard(
+                context,
+                isDark,
+                'Khatam',
+                '${(santri.tadarusProgress * 100).toStringAsFixed(0)}%',
+                Icons.menu_book,
+                accentColor,
+              ),
+              const SizedBox(width: 10),
+              _statCard(
+                context,
+                isDark,
+                'Streak',
+                '5 Hari', // Mock Streak
+                Icons.local_fire_department,
+                Colors.deepOrange,
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      // ─── Progress Khatam Banner ──────────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          child: SolariumCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _statCard(
-                  context,
-                  isDark,
-                  'Khatam',
-                  '${(santri.tadarusProgress * 100).toStringAsFixed(0)}%',
-                  Icons.menu_book,
-                  accentColor,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Target Khatam',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                    ),
+                    Icon(Icons.flag, color: accentColor),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                _statCard(
-                  context,
-                  isDark,
-                  'Streak',
-                  '5 Hari', // Mock Streak
-                  Icons.local_fire_department,
-                  Colors.deepOrange,
+                const SizedBox(height: 6),
+                Text(
+                  'Perjalanan mengkhatamkan Al-Qur\'an dari Al-Baqarah sampai An-Nas.',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: Colors.grey,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: santri.tadarusProgress,
+                    minHeight: 10,
+                    backgroundColor:
+                        isDark ? Colors.white10 : Colors.grey.shade200,
+                    valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '${(santri.tadarusProgress * 100).toStringAsFixed(1)}% / 100%',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.bold,
+                      color: accentColor,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         ),
+      ),
 
-        // ─── Progress Khatam Banner ──────────────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: SolariumCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+      // ─── Action Button (Log Tadarus) ─────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          child: ElevatedButton.icon(
+            onPressed: () async {
+              final result = await showDialog<TadarusLog>(
+                context: context,
+                builder: (context) => SantriTadarusDialog(santri: santri),
+              );
+
+              if (!context.mounted) return;
+              if (result != null) {
+                context.read<SantriCubit>().addTadarusLog(result);
+                AppPopup.success(
+                  context,
+                  'Berhasil mencatat Tadarus: ${result.surahName} (Ayat ${result.ayat})',
+                );
+              }
+            },
+            icon: const Icon(Icons.add),
+            label: Text(
+              'Catat Bacaan Hari Ini',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: accentColor,
+              foregroundColor: isDark ? Colors.black : Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ),
+      ),
+
+      SliverToBoxAdapter(child: const SizedBox(height: 100)),
+    ];
+  }
+
+  List<Widget> _buildSliverSholat(
+    BuildContext context,
+    bool isDark,
+    Color accentColor,
+    SantriModel santri,
+  ) {
+    return [
+      // ─── Stat Cards Sholat ───────────────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Row(
+            children: [
+              _statCard(
+                context,
+                isDark,
+                'Disiplin',
+                '${(santri.sholatProgress * 100).toStringAsFixed(0)}%',
+                Icons.mosque,
+                accentColor,
+              ),
+              const SizedBox(width: 10),
+              _statCard(
+                context,
+                isDark,
+                'Jamaah',
+                '80%', // Mock logic for Jamaah
+                Icons.people_alt,
+                accentColor,
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      // ─── Checklist Sholat Wajib Hari Ini ─────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          child: SolariumCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Target Khatam',
+                        'Checklist Hari Ini',
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w700,
                           fontSize: 16,
                           color: isDark ? Colors.white : Colors.black87,
                         ),
                       ),
-                      Icon(Icons.flag, color: accentColor),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          'Sholat Wajib',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: accentColor,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Perjalanan mengkhatamkan Al-Qur\'an dari Al-Baqarah sampai An-Nas.',
-                    style: GoogleFonts.plusJakartaSans(
-                      color: Colors.grey,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: santri.tadarusProgress,
-                      minHeight: 10,
-                      backgroundColor:
-                          isDark ? Colors.white10 : Colors.grey.shade200,
-                      valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      '${(santri.tadarusProgress * 100).toStringAsFixed(1)}% / 100%',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontWeight: FontWeight.bold,
-                        color: accentColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // ─── Action Button (Log Tadarus) ─────────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                final result = await showDialog<TadarusLog>(
-                  context: context,
-                  builder: (context) => SantriTadarusDialog(santri: santri),
-                );
-
-                if (!context.mounted) return;
-                if (result != null) {
-                  context.read<SantriCubit>().addTadarusLog(result);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Berhasil mencatat Tadarus: \n${result.surahName} (Ayat ${result.ayat})',
-                      ),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                }
-              },
-              icon: const Icon(Icons.add),
-              label: Text(
-                'Catat Bacaan Hari Ini',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accentColor,
-                foregroundColor: isDark ? Colors.black : Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
                 ),
-              ),
-            ),
-          ),
-        ),
-
-        SliverToBoxAdapter(child: const SizedBox(height: 100)),
-      ],
-    );
-  }
-
-  Widget _buildSholatTab(
-    BuildContext context,
-    bool isDark,
-    Color accentColor,
-    SantriModel santri,
-  ) {
-    return CustomScrollView(
-      slivers: [
-        // ─── Stat Cards Sholat ───────────────────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Row(
-              children: [
-                _statCard(
-                  context,
+                const Divider(height: 1, thickness: 1),
+                _buildSholatTile(
+                  'Subuh',
+                  '2 Rakaat',
+                  Icons.nights_stay,
+                  Colors.indigo,
                   isDark,
-                  'Disiplin',
-                  '${(santri.sholatProgress * 100).toStringAsFixed(0)}%',
-                  Icons.mosque,
-                  accentColor,
+                  true,
                 ),
-                const SizedBox(width: 10),
-                _statCard(
-                  context,
+                const Divider(height: 1, thickness: 1),
+                _buildSholatTile(
+                  'Dzuhur',
+                  '4 Rakaat',
+                  Icons.wb_sunny,
+                  Colors.orange,
                   isDark,
-                  'Jamaah',
-                  '80%', // Mock logic for Jamaah
-                  Icons.people_alt,
-                  Colors.blueAccent,
+                  true,
+                ),
+                const Divider(height: 1, thickness: 1),
+                _buildSholatTile(
+                  'Ashar',
+                  '4 Rakaat',
+                  Icons.cloud,
+                  Colors.lightBlue,
+                  isDark,
+                  false,
+                ),
+                const Divider(height: 1, thickness: 1),
+                _buildSholatTile(
+                  'Maghrib',
+                  '3 Rakaat',
+                  Icons.wb_twilight,
+                  Colors.deepOrange,
+                  isDark,
+                  false,
+                ),
+                const Divider(height: 1, thickness: 1),
+                _buildSholatTile(
+                  'Isya',
+                  '4 Rakaat',
+                  Icons.nightlight_round,
+                  Colors.deepPurple,
+                  isDark,
+                  false,
                 ),
               ],
             ),
           ),
         ),
+      ),
 
-        // ─── Checklist Sholat Wajib Hari Ini ─────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: SolariumCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Checklist Hari Ini',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accentColor.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            'Sholat Wajib',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: accentColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, thickness: 1),
-                  _buildSholatTile(
-                    'Subuh',
-                    '2 Rakaat',
-                    Icons.nights_stay,
-                    Colors.indigo,
-                    isDark,
-                    true,
-                  ),
-                  const Divider(height: 1, thickness: 1),
-                  _buildSholatTile(
-                    'Dzuhur',
-                    '4 Rakaat',
-                    Icons.wb_sunny,
-                    Colors.orange,
-                    isDark,
-                    true,
-                  ),
-                  const Divider(height: 1, thickness: 1),
-                  _buildSholatTile(
-                    'Ashar',
-                    '4 Rakaat',
-                    Icons.cloud,
-                    Colors.lightBlue,
-                    isDark,
-                    false,
-                  ),
-                  const Divider(height: 1, thickness: 1),
-                  _buildSholatTile(
-                    'Maghrib',
-                    '3 Rakaat',
-                    Icons.wb_twilight,
-                    Colors.deepOrange,
-                    isDark,
-                    false,
-                  ),
-                  const Divider(height: 1, thickness: 1),
-                  _buildSholatTile(
-                    'Isya',
-                    '4 Rakaat',
-                    Icons.nightlight_round,
-                    Colors.deepPurple,
-                    isDark,
-                    false,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      // ─── Laporan Sholat Button ───────────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          child: ElevatedButton.icon(
+            onPressed: () async {
+              final result = await showDialog<Map<String, bool>>(
+                context: context,
+                builder: (context) => SantriSholatDialog(santri: santri),
+              );
 
-        // ─── Laporan Sholat Button ───────────────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                final result = await showDialog<Map<String, bool>>(
-                  context: context,
-                  builder: (context) => SantriSholatDialog(santri: santri),
-                );
-
-                if (!context.mounted) return;
-                if (result != null) {
-                  context.read<SantriCubit>().addSholatRecord(result);
-                  int count = result.values.where((v) => v).length;
-                  if (count > 0) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'MasyaAllah! Kamu telah melaksanakan $count Sholat Sunnah hari ini.',
-                        ),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
-                  }
+              if (!context.mounted) return;
+              if (result != null) {
+                context.read<SantriCubit>().addSholatRecord(result);
+                int count = result.values.where((v) => v).length;
+                if (count > 0) {
+                  AppPopup.success(
+                    context,
+                    'MasyaAllah! Kamu telah melaksanakan $count Sholat Sunnah hari ini.',
+                  );
                 }
-              },
-              icon: const Icon(Icons.star_border),
-              label: Text(
-                'Lapor Sholat Sunnah',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? Colors.white12 : Colors.grey.shade200,
-                foregroundColor: isDark ? Colors.white : Colors.black87,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              }
+            },
+            icon: const Icon(Icons.star_border),
+            label: Text(
+              'Lapor Sholat Sunnah',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isDark ? Colors.white12 : Colors.grey.shade200,
+              foregroundColor: isDark ? Colors.white : Colors.black87,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
           ),
         ),
+      ),
 
-        SliverToBoxAdapter(child: const SizedBox(height: 100)),
-      ],
-    );
+      SliverToBoxAdapter(child: const SizedBox(height: 100)),
+    ];
   }
 
   Widget _buildSholatTile(
@@ -903,145 +763,143 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
     );
   }
 
-  Widget _buildHafalanTab(
+  List<Widget> _buildSliverHafalan(
     BuildContext context,
     bool isDark,
     Color accentColor,
     SantriModel santri,
   ) {
-    return CustomScrollView(
-      slivers: [
-        // ─── Stat Cards ──────────────────────────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Row(
+    return [
+      // ─── Stat Cards ──────────────────────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Row(
+            children: [
+              _statCard(
+                context,
+                isDark,
+                'Progress',
+                '${(santri.cumulativeProgress * 100).toStringAsFixed(0)}%',
+                Icons.trending_up,
+                accentColor,
+              ),
+              const SizedBox(width: 10),
+              _statCard(
+                context,
+                isDark,
+                'Setoran',
+                '24',
+                Icons.menu_book_outlined,
+                accentColor,
+              ),
+              const SizedBox(width: 10),
+              _statCard(
+                context,
+                isDark,
+                'Rata-rata',
+                'A',
+                Icons.grade_outlined,
+                accentColor,
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      // ─── Progress Chart ──────────────────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          child: SolariumCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _statCard(
-                  context,
-                  isDark,
-                  'Progress',
-                  '${(santri.cumulativeProgress * 100).toStringAsFixed(0)}%',
-                  Icons.trending_up,
-                  accentColor,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Grafik Progress Hafalan',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: accentColor,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accentColor.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        'Bulan Ini',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                _statCard(
-                  context,
-                  isDark,
-                  'Setoran',
-                  '24',
-                  Icons.menu_book_outlined,
-                  accentColor,
-                ),
-                const SizedBox(width: 10),
-                _statCard(
-                  context,
-                  isDark,
-                  'Rata-rata',
-                  'A',
-                  Icons.grade_outlined,
-                  accentColor,
-                ),
+                const SizedBox(height: 16),
+                SizedBox(height: 200, child: ProgressChart(santri: santri)),
               ],
             ),
           ),
         ),
+      ),
 
-        // ─── Progress Chart ──────────────────────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: SolariumCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Grafik Progress Hafalan',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                          color: accentColor,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accentColor.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          'Bulan Ini',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: accentColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(height: 200, child: ProgressChart(santri: santri)),
-                ],
-              ),
+      // ─── Target Surah List ───────────────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 24, bottom: 8),
+          child: _buildSurahTargetsList(context, isDark, santri),
+        ),
+      ),
+
+      // ─── Riwayat Setoran ─────────────────────────────────────────
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+          child: Text(
+            'Riwayat Setoran Terbaru',
+            style: GoogleFonts.plusJakartaSans(
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              color: accentColor,
             ),
           ),
         ),
-
-        // ─── Target Surah List ───────────────────────────────────────
+      ),
+      SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) =>
+              _buildHistoryItem(context, santri.history[index], isDark),
+          childCount: santri.history.length,
+        ),
+      ),
+      if (santri.history.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.only(top: 24, bottom: 8),
-            child: _buildSurahTargetsList(context, isDark, santri),
-          ),
-        ),
-
-        // ─── Riwayat Setoran ─────────────────────────────────────────
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-            child: Text(
-              'Riwayat Setoran Terbaru',
-              style: GoogleFonts.plusJakartaSans(
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-                color: accentColor,
-              ),
-            ),
-          ),
-        ),
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) =>
-                _buildHistoryItem(context, santri.history[index], isDark),
-            childCount: santri.history.length,
-          ),
-        ),
-        if (santri.history.isEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              child: Center(
-                child: Text(
-                  'Belum ada riwayat setoran',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.grey,
-                    fontStyle: FontStyle.italic,
-                  ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            child: Center(
+              child: Text(
+                'Belum ada riwayat setoran',
+                style: GoogleFonts.plusJakartaSans(
+                  color: Colors.grey,
+                  fontStyle: FontStyle.italic,
                 ),
               ),
             ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: 100)),
-      ],
-    );
+        ),
+      const SliverToBoxAdapter(child: SizedBox(height: 100)),
+    ];
   }
 
   Widget _buildHeroHeader(
@@ -1059,26 +917,24 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
         orElse: () => santri.progressList.last,
       );
     }
-    final surah =
-        activeProgress != null
-            ? QuranData.getSurahByName(activeProgress.surahName)
-            : null;
+    final surah = activeProgress != null
+        ? QuranData.getSurahByName(activeProgress.surahName)
+        : null;
     final maxAyahs = surah?.numberOfAyahs ?? 0;
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors:
-              isDark
-                  ? [
-                    const Color(0xFF1B5E20).withOpacity(0.85),
-                    const Color(0xFF2E7D32).withOpacity(0.7),
-                  ]
-                  : [
-                    deepGreen.withOpacity(0.92),
-                    const Color(0xFF388E3C).withOpacity(0.85),
-                  ],
+          colors: isDark
+              ? [
+                  const Color(0xFF1B5E20).withOpacity(0.85),
+                  const Color(0xFF2E7D32).withOpacity(0.7),
+                ]
+              : [
+                  deepGreen.withOpacity(0.92),
+                  const Color(0xFF388E3C).withOpacity(0.85),
+                ],
         ),
       ),
       child: Stack(
@@ -1232,10 +1088,9 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color:
-                          isDone
-                              ? Colors.green.withOpacity(0.1)
-                              : Colors.orange.withOpacity(0.1),
+                      color: isDone
+                          ? Colors.green.withOpacity(0.1)
+                          : Colors.orange.withOpacity(0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -1275,7 +1130,6 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-
                         if (!isDone) ...[
                           const SizedBox(height: 8),
                           ClipRRect(
@@ -1283,10 +1137,9 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
                             child: LinearProgressIndicator(
                               value: progress.progress,
                               minHeight: 6,
-                              backgroundColor:
-                                  isDark
-                                      ? Colors.white10
-                                      : Colors.grey.shade200,
+                              backgroundColor: isDark
+                                  ? Colors.white10
+                                  : Colors.grey.shade200,
                               valueColor: AlwaysStoppedAnimation<Color>(
                                 Colors.orange,
                               ),
@@ -1367,10 +1220,9 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor:
-                  isSelesai
-                      ? Colors.green.withOpacity(0.1)
-                      : Colors.amber.withOpacity(0.1),
+              backgroundColor: isSelesai
+                  ? Colors.green.withOpacity(0.1)
+                  : Colors.amber.withOpacity(0.1),
               child: Icon(
                 isSelesai ? Icons.check_circle : Icons.pending,
                 color: isSelesai ? Colors.green : Colors.amber,
@@ -1401,10 +1253,9 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color:
-                    isSelesai
-                        ? Colors.green.withOpacity(0.1)
-                        : Colors.grey.withOpacity(0.1),
+                color: isSelesai
+                    ? Colors.green.withOpacity(0.1)
+                    : Colors.grey.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -1427,7 +1278,7 @@ class _SantriDashboardPageState extends State<SantriDashboardPage> {
 class ProgressChart extends StatelessWidget {
   final SantriModel santri;
 
-  const ProgressChart({Key? key, required this.santri}) : super(key: key);
+  ProgressChart({Key? key, required this.santri}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -1439,9 +1290,8 @@ class ProgressChart extends StatelessWidget {
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          getDrawingHorizontalLine:
-              (v) =>
-                  FlLine(color: Colors.grey.withOpacity(0.15), strokeWidth: 1),
+          getDrawingHorizontalLine: (v) => FlLine(
+              color: Colors.grey.withValues(alpha: 0.15), strokeWidth: 1),
         ),
         titlesData: FlTitlesData(
           rightTitles: const AxisTitles(
@@ -1468,14 +1318,13 @@ class ProgressChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 32,
-              getTitlesWidget:
-                  (v, m) => SideTitleWidget(
-                    axisSide: m.axisSide,
-                    child: Text(
-                      '${v.toInt()}%',
-                      style: const TextStyle(color: Colors.grey, fontSize: 10),
-                    ),
-                  ),
+              getTitlesWidget: (v, m) => SideTitleWidget(
+                axisSide: m.axisSide,
+                child: Text(
+                  '${v.toInt()}%',
+                  style: const TextStyle(color: Colors.grey, fontSize: 10),
+                ),
+              ),
             ),
           ),
         ),
@@ -1499,20 +1348,19 @@ class ProgressChart extends StatelessWidget {
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: true,
-              getDotPainter:
-                  (spot, _, __, ___) => FlDotCirclePainter(
-                    radius: 4,
-                    color: lineColor,
-                    strokeWidth: 2,
-                    strokeColor: Colors.white,
-                  ),
+              getDotPainter: (spot, _, __, ___) => FlDotCirclePainter(
+                radius: 4,
+                color: lineColor,
+                strokeWidth: 2,
+                strokeColor: Colors.white,
+              ),
             ),
             belowBarData: BarAreaData(
               show: true,
               gradient: LinearGradient(
                 colors: [
-                  lineColor.withOpacity(0.3),
-                  lineColor.withOpacity(0.0),
+                  lineColor.withValues(alpha: 0.3),
+                  lineColor.withValues(alpha: 0.0),
                 ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,

@@ -95,7 +95,6 @@ class _SantriManagementScreenState extends State<SantriManagementScreen> {
     );
   }
 
-
   Widget _buildSearchBar(BuildContext context, bool isDark, Color accentColor) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -117,10 +116,9 @@ class _SantriManagementScreenState extends State<SantriManagementScreen> {
             size: 20,
           ),
           filled: true,
-          fillColor:
-              isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.black.withValues(alpha: 0.03),
+          fillColor: isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.black.withValues(alpha: 0.03),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 12,
@@ -153,10 +151,9 @@ class _SantriManagementScreenState extends State<SantriManagementScreen> {
     Color accentColor,
   ) {
     final mentors = state.allMentors;
-    final filteredSantris =
-        state.santris.where((s) {
-          return s.name.toLowerCase().contains(_searchQuery);
-        }).toList();
+    final filteredSantris = state.santris.where((s) {
+      return s.name.toLowerCase().contains(_searchQuery);
+    }).toList();
 
     // Sort by ID for a more organized action center view
     filteredSantris.sort((a, b) => a.id.compareTo(b.id));
@@ -175,13 +172,12 @@ class _SantriManagementScreenState extends State<SantriManagementScreen> {
       }
     }
 
-    List<String?> displayGroupIds =
-        grouped.keys.where((id) {
-          if (_searchQuery.isNotEmpty) {
-            return grouped[id]!.isNotEmpty;
-          }
-          return true;
-        }).toList();
+    List<String?> displayGroupIds = grouped.keys.where((id) {
+      if (_searchQuery.isNotEmpty) {
+        return grouped[id]!.isNotEmpty;
+      }
+      return true;
+    }).toList();
 
     displayGroupIds.sort((a, b) {
       if (a == null) return 1;
@@ -234,16 +230,14 @@ class _SantriManagementScreenState extends State<SantriManagementScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color:
-            isDark
-                ? Colors.white.withValues(alpha: 0.03)
-                : Colors.white.withValues(alpha: 0.7),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.03)
+            : Colors.white.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color:
-              isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.black.withValues(alpha: 0.03),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.black.withValues(alpha: 0.03),
         ),
       ),
       child: Theme(
@@ -432,39 +426,28 @@ class _SantriManagementScreenState extends State<SantriManagementScreen> {
       ),
     ];
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: true,
-      backgroundColor: Colors.transparent,
-      builder:
-          (sheetCtx) => AdminEditSheet(
-            name: s.name,
-            accentColor: accentColor,
-            isDark: isDark,
-            fields: fields,
-            onSave:
-                (updated) => context.read<AdminCubit>().updateSantriPersonalia(
-                  s.id,
-                  updated,
-                ),
-          ),
+    AppPopup.sheet(
+      context,
+      builder: (sheetCtx) => AdminEditSheet(
+        name: s.name,
+        accentColor: accentColor,
+        isDark: isDark,
+        fields: fields,
+        onSave: (updated) => context.read<AdminCubit>().updateSantriPersonalia(
+              s.id,
+              updated,
+            ),
+      ),
     );
   }
-
 
   void _showTransferMentorSheet(BuildContext context, SantriModel santri) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+    AppPopup.sheet(
+      context,
       enableDrag: false,
-      builder: (_) {
-        return _TransferMentorSheet(santri: santri);
-      },
+      builder: (_) => _TransferMentorSheet(santri: santri),
     );
   }
-
 }
 
 class _TransferMentorSheet extends StatefulWidget {
@@ -531,16 +514,14 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color:
-                  isDark
-                      ? Colors.white.withValues(alpha: 0.03)
-                      : Colors.black.withValues(alpha: 0.03),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.03)
+                  : Colors.black.withValues(alpha: 0.03),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color:
-                    isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.black.withValues(alpha: 0.05),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.black.withValues(alpha: 0.05),
               ),
             ),
             child: TextField(
@@ -549,10 +530,9 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
               decoration: InputDecoration(
                 hintText: 'Cari nama mentor...',
                 hintStyle: GoogleFonts.plusJakartaSans(
-                  color:
-                      isDark
-                          ? Colors.white.withValues(alpha: 0.24)
-                          : Colors.black.withValues(alpha: 0.24),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.24)
+                      : Colors.black.withValues(alpha: 0.24),
                   fontSize: 14,
                 ),
                 border: InputBorder.none,
@@ -583,8 +563,8 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
               if (state is AdminLoaded) {
                 final mentors = state.allMentors.where((m) {
                   final matchesSearch = m.name.toLowerCase().contains(
-                    _searchQuery.toLowerCase(),
-                  );
+                        _searchQuery.toLowerCase(),
+                      );
                   final gender = m.personalia['gender'];
                   bool matchesGender = true;
                   if (_genderFilter == 'Ustadz') matchesGender = gender == 'L';
@@ -603,19 +583,17 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
                           Icon(
                             Icons.person_search_rounded,
                             size: 48,
-                            color:
-                                isDark
-                                    ? Colors.white.withValues(alpha: 0.1)
-                                    : Colors.black.withValues(alpha: 0.1),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.1)
+                                : Colors.black.withValues(alpha: 0.1),
                           ),
                           const SizedBox(height: 12),
                           Text(
                             'Mentor tidak ditemukan',
                             style: GoogleFonts.plusJakartaSans(
-                              color:
-                                  isDark
-                                      ? Colors.white.withValues(alpha: 0.24)
-                                      : Colors.black.withValues(alpha: 0.24),
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.24)
+                                  : Colors.black.withValues(alpha: 0.24),
                             ),
                           ),
                         ],
@@ -628,7 +606,7 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
                   constraints: BoxConstraints(
                     maxHeight:
                         MediaQueryData.fromView(View.of(context)).size.height *
-                        0.4,
+                            0.4,
                   ),
                   child: ListView.builder(
                     shrinkWrap: true,
@@ -648,9 +626,7 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
                       }
                       final m = mentors[index];
                       final loadCount =
-                          state.santris
-                              .where((s) => s.mentorId == m.id)
-                              .length;
+                          state.santris.where((s) => s.mentorId == m.id).length;
 
                       return _buildMentorOption(
                         context,
@@ -686,19 +662,17 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
           style: GoogleFonts.plusJakartaSans(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color:
-                isSelected
-                    ? Colors.white
-                    : (isDark ? Colors.white70 : Colors.black87),
+            color: isSelected
+                ? Colors.white
+                : (isDark ? Colors.white70 : Colors.black87),
           ),
         ),
         avatar: Icon(
           icon,
           size: 14,
-          color:
-              isSelected
-                  ? Colors.white
-                  : (isDark ? Colors.white38 : Colors.black38),
+          color: isSelected
+              ? Colors.white
+              : (isDark ? Colors.white38 : Colors.black38),
         ),
         selected: isSelected,
         onSelected: (v) => setState(() => _genderFilter = label),
@@ -710,12 +684,11 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
           side: BorderSide(
-            color:
-                isSelected
-                    ? accentColor
-                    : (isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.black.withValues(alpha: 0.1)),
+            color: isSelected
+                ? accentColor
+                : (isDark
+                    ? Colors.white.withValues(alpha: 0.1)
+                    : Colors.black.withValues(alpha: 0.1)),
           ),
         ),
       ),
@@ -732,12 +705,11 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
     Color accentColor, {
     bool isDestructive = false,
   }) {
-    final optionColor =
-        isSelected
-            ? accentColor
-            : (isDestructive
-                ? Colors.redAccent
-                : (isDark ? Colors.white38 : Colors.black38));
+    final optionColor = isSelected
+        ? accentColor
+        : (isDestructive
+            ? Colors.redAccent
+            : (isDark ? Colors.white38 : Colors.black38));
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
@@ -757,20 +729,18 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color:
-                isSelected
-                    ? accentColor.withValues(alpha: 0.08)
-                    : (isDark
-                        ? Colors.white.withValues(alpha: 0.02)
-                        : Colors.black.withValues(alpha: 0.02)),
+            color: isSelected
+                ? accentColor.withValues(alpha: 0.08)
+                : (isDark
+                    ? Colors.white.withValues(alpha: 0.02)
+                    : Colors.black.withValues(alpha: 0.02)),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color:
-                  isSelected
-                      ? accentColor.withValues(alpha: 0.2)
-                      : (isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.black.withValues(alpha: 0.05)),
+              color: isSelected
+                  ? accentColor.withValues(alpha: 0.2)
+                  : (isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.black.withValues(alpha: 0.05)),
             ),
           ),
           child: Row(
@@ -795,10 +765,9 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
                     Text(
                       name,
                       style: GoogleFonts.plusJakartaSans(
-                        color:
-                            isDestructive
-                                ? Colors.redAccent
-                                : (isDark ? Colors.white : Colors.black87),
+                        color: isDestructive
+                            ? Colors.redAccent
+                            : (isDark ? Colors.white : Colors.black87),
                         fontWeight:
                             isSelected ? FontWeight.w800 : FontWeight.w600,
                         fontSize: 14,
@@ -808,10 +777,9 @@ class _TransferMentorSheetState extends State<_TransferMentorSheet> {
                       Text(
                         '$loadCount Santri sedang dibina',
                         style: GoogleFonts.plusJakartaSans(
-                          color:
-                              isDark
-                                  ? Colors.white.withValues(alpha: 0.24)
-                                  : Colors.black.withValues(alpha: 0.24),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.24)
+                              : Colors.black.withValues(alpha: 0.24),
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                         ),

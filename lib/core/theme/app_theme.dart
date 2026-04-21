@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 /// Inspired by iOS 17 glassmorphism with warm amber, cream, and gold tints.
 class AppTheme {
   AppTheme._();
+  static const Duration durationNormal = Duration(milliseconds: 220);
 
   // ─── Solarium Palette ───────────────────────────────────────────────────
   static const Color deepGreen = Color(0xFF1B5E20);

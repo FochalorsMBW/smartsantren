@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'solarium_card.dart';
+import 'solarium_destructive_dialog.dart';
 
 class SolariumToast {
   SolariumToast._();
@@ -98,6 +99,50 @@ class SolariumToast {
     Timer(duration, () {
       entry.remove();
     });
+  }
+}
+
+class AppPopup {
+  AppPopup._();
+
+  static void success(BuildContext context, String message) {
+    SolariumToast.showSuccess(context, message, fromTop: true);
+  }
+
+  static void info(BuildContext context, String message) {
+    SolariumToast.showInfo(context, message, fromTop: true);
+  }
+
+  static void error(BuildContext context, String message) {
+    SolariumToast.showError(context, message, fromTop: true);
+  }
+
+  static Future<T?> sheet<T>(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    bool enableDrag = true,
+  }) {
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: enableDrag,
+      backgroundColor: Colors.transparent,
+      builder: builder,
+    );
+  }
+
+  static Future<T?> destructive<T>(
+    BuildContext context, {
+    required String title,
+    required String content,
+    required VoidCallback onConfirm,
+  }) {
+    return SolariumDestructiveDialog.show<T>(
+      context,
+      title: title,
+      content: content,
+      onConfirm: onConfirm,
+    );
   }
 }
 

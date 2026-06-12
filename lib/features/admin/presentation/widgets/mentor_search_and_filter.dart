@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:easy_debounce/easy_debounce.dart';
+import 'package:smartsantren/core/theme/app_colors.dart';
 import '../cubit/admin_cubit.dart';
 
 class MentorSearchAndFilter extends StatelessWidget {
@@ -36,23 +37,27 @@ class MentorSearchAndFilter extends StatelessWidget {
           ),
           decoration: InputDecoration(
             hintText: 'Cari nama mentor…',
-            prefixIcon:
-                Icon(Icons.search_rounded, size: 20, color: accentColor),
-            suffixIcon: searchController.text.isNotEmpty
-                ? IconButton(
-                    icon: Icon(Icons.clear_rounded,
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 20,
+              color: accentColor,
+            ),
+            suffixIcon:
+                searchController.text.isNotEmpty
+                    ? IconButton(
+                      icon: Icon(
+                        Icons.clear_rounded,
                         size: 18,
-                        color: isDark ? Colors.white38 : Colors.black38),
-                    onPressed: () {
-                      searchController.clear();
-                      context.read<AdminCubit>().searchUsersAndSantris('');
-                    },
-                  )
-                : null,
+                        color: isDark ? Colors.white38 : Colors.black38,
+                      ),
+                      onPressed: () {
+                        searchController.clear();
+                        context.read<AdminCubit>().searchUsersAndSantris('');
+                      },
+                    )
+                    : null,
             filled: true,
-            fillColor: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.black.withValues(alpha: 0.03),
+            fillColor: AppColors.surfaceControl(isDark),
             hintStyle: GoogleFonts.plusJakartaSans(
               color: isDark ? Colors.white38 : Colors.black38,
               fontSize: 14,
@@ -87,14 +92,12 @@ class MentorSearchAndFilter extends StatelessWidget {
           },
         ),
         const SizedBox(height: 12),
-        
+
         // ── Sort + Filter Row ──
         Row(
           children: [
             // Sort control (takes remaining space)
-            Expanded(
-              child: _buildSortControl(context),
-            ),
+            Expanded(child: _buildSortControl(context)),
             const SizedBox(width: 8),
             // Filter button
             _buildFilterButton(context),
@@ -113,13 +116,9 @@ class MentorSearchAndFilter extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.black.withValues(alpha: 0.03),
+            color: AppColors.surfaceControl(isDark),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isDark ? Colors.white12 : Colors.black12,
-            ),
+            border: Border.all(color: AppColors.border(isDark)),
           ),
           child: Row(
             children: [
@@ -142,7 +141,11 @@ class MentorSearchAndFilter extends StatelessWidget {
                   color: accentColor,
                 ),
               ),
-              const Icon(Icons.keyboard_arrow_up_rounded, size: 14, color: Colors.grey),
+              const Icon(
+                Icons.keyboard_arrow_up_rounded,
+                size: 14,
+                color: Colors.grey,
+              ),
             ],
           ),
         ),
@@ -152,7 +155,7 @@ class MentorSearchAndFilter extends StatelessWidget {
 
   Widget _buildFilterButton(BuildContext context) {
     final hasActiveFilter = state.selectedGender != 'Semua';
-    
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -161,16 +164,16 @@ class MentorSearchAndFilter extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: hasActiveFilter
-                ? accentColor.withValues(alpha: 0.12)
-                : (isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.03)),
+            color:
+                hasActiveFilter
+                    ? accentColor.withValues(alpha: 0.12)
+                    : AppColors.surfaceControl(isDark),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: hasActiveFilter
-                  ? accentColor.withValues(alpha: 0.3)
-                  : (isDark ? Colors.white12 : Colors.black12),
+              color:
+                  hasActiveFilter
+                      ? accentColor.withValues(alpha: 0.3)
+                      : AppColors.border(isDark),
             ),
           ),
           child: Row(
@@ -238,7 +241,7 @@ class MentorSearchAndFilter extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               Text(
-                'Peran (Jenis Kelamin)',
+                'Jenis Kelamin',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -251,15 +254,30 @@ class MentorSearchAndFilter extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _filterOption(ctx, 'Semua', state.selectedGender == 'Semua', () {
-                    context.read<AdminCubit>().setGenderFilter('Semua');
-                  }),
-                  _filterOption(ctx, 'Ustadz', state.selectedGender == 'Ustadz', () {
-                    context.read<AdminCubit>().setGenderFilter('Ustadz');
-                  }),
-                  _filterOption(ctx, 'Ustadzah', state.selectedGender == 'Ustadzah', () {
-                    context.read<AdminCubit>().setGenderFilter('Ustadzah');
-                  }),
+                  _filterOption(
+                    ctx,
+                    'Semua',
+                    state.selectedGender == 'Semua',
+                    () {
+                      context.read<AdminCubit>().setGenderFilter('Semua');
+                    },
+                  ),
+                  _filterOption(
+                    ctx,
+                    'Laki-laki',
+                    state.selectedGender == 'Laki-laki',
+                    () {
+                      context.read<AdminCubit>().setGenderFilter('Laki-laki');
+                    },
+                  ),
+                  _filterOption(
+                    ctx,
+                    'Perempuan',
+                    state.selectedGender == 'Perempuan',
+                    () {
+                      context.read<AdminCubit>().setGenderFilter('Perempuan');
+                    },
+                  ),
                 ],
               ),
               const SizedBox(height: 32),
@@ -292,21 +310,29 @@ class MentorSearchAndFilter extends StatelessWidget {
     );
   }
 
-  Widget _filterOption(BuildContext context, String label, bool isSelected, VoidCallback onSelected) {
+  Widget _filterOption(
+    BuildContext context,
+    String label,
+    bool isSelected,
+    VoidCallback onSelected,
+  ) {
     return InkWell(
       onTap: () {
         onSelected();
-        // Feedback visual segera sebelum pop opsional, 
+        // Feedback visual segera sebelum pop opsional,
         // tapi Bloc akan merebuild sheet karena state berubah.
       },
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? accentColor : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03)),
+          color: isSelected ? accentColor : AppColors.surfaceControl(isDark),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? accentColor : (isDark ? Colors.white10 : Colors.black12),
+            color:
+                isSelected
+                    ? accentColor
+                    : (isDark ? Colors.white10 : Colors.black12),
           ),
         ),
         child: Text(
@@ -314,7 +340,10 @@ class MentorSearchAndFilter extends StatelessWidget {
           style: GoogleFonts.plusJakartaSans(
             fontSize: 13,
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black54),
+            color:
+                isSelected
+                    ? Colors.white
+                    : (isDark ? Colors.white70 : Colors.black54),
           ),
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smartsantren/core/theme/app_colors.dart';
 import '../../../../core/utils/quran_data.dart';
 
 class SurahPickerSheet extends StatefulWidget {
@@ -56,8 +57,9 @@ class _SurahPickerSheetState extends State<SurahPickerSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
       decoration: BoxDecoration(
-        color: widget.isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: AppColors.glassModal(widget.isDark),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border.all(color: AppColors.glassBorder(widget.isDark)),
       ),
       child: Column(
         children: [
@@ -115,17 +117,9 @@ class _SurahPickerSheetState extends State<SurahPickerSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Container(
               decoration: BoxDecoration(
-                color:
-                    widget.isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.grey.withValues(alpha: 0.05),
+                color: AppColors.surfaceControl(widget.isDark),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color:
-                      widget.isDark
-                          ? Colors.white.withValues(alpha: 0.1)
-                          : Colors.black.withValues(alpha: 0.1),
-                ),
+                border: Border.all(color: AppColors.border(widget.isDark)),
               ),
               child: TextField(
                 controller: _searchController,
@@ -290,9 +284,7 @@ class _SurahPickerSheetState extends State<SurahPickerSheet> {
             color:
                 isSelected
                     ? widget.accentColor.withValues(alpha: 0.1)
-                    : (widget.isDark
-                        ? Colors.white.withValues(alpha: 0.02)
-                        : Colors.grey.withValues(alpha: 0.02)),
+                    : AppColors.surfaceControl(widget.isDark),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected ? widget.accentColor : Colors.transparent,

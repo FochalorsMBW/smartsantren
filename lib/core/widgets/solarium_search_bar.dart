@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:easy_debounce/easy_debounce.dart';
+import 'package:smartsantren/core/theme/app_colors.dart';
 
 class SolariumSearchBar extends StatefulWidget {
   final String hintText;
@@ -70,11 +71,9 @@ class _SolariumSearchBarState extends State<SolariumSearchBar> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
+        color: AppColors.surfaceControl(isDark),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? Colors.white12 : Colors.grey.shade300,
-        ),
+        border: Border.all(color: AppColors.border(isDark)),
         boxShadow:
             isDark
                 ? []

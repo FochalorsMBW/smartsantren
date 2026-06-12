@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/quran_data.dart';
 import '../../data/models/santri_model.dart';
 import '../../../../core/widgets/solarium_card.dart';
+import '../../../../core/widgets/solarium_input.dart';
 
 class MentorProgressDialog extends StatefulWidget {
   final SantriModel santri;
 
-  const MentorProgressDialog({Key? key, required this.santri})
-    : super(key: key);
+  const MentorProgressDialog({super.key, required this.santri});
 
   @override
   State<MentorProgressDialog> createState() => _MentorProgressDialogState();
@@ -22,8 +24,12 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
   );
   final TextEditingController _endAyatController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
-  final TextEditingController _tajwidController = TextEditingController(text: '80');
-  final TextEditingController _lancarController = TextEditingController(text: '80');
+  final TextEditingController _tajwidController = TextEditingController(
+    text: '80',
+  );
+  final TextEditingController _lancarController = TextEditingController(
+    text: '80',
+  );
   final _formKey = GlobalKey<FormState>();
 
   String _submissionType = 'Ziyadah'; // Ziyadah or Muroja'ah
@@ -50,13 +56,17 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primaryColor = const Color(0xFF1B5E20);
+    final primaryColor = theme.colorScheme.primary;
 
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: SolariumCard(
         padding: const EdgeInsets.all(20),
+        margin: EdgeInsets.zero,
+        borderRadius: 28,
+        glassVariant: SolariumGlassVariant.modal,
+        enableBlur: true,
         child: SingleChildScrollView(
           child: Form(
             key: _formKey,
@@ -88,18 +98,14 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                 // 4. Penilaian Terstruktur
                 _buildSectionTitle('4. Penilaian Simak', isDark),
                 const SizedBox(height: 12),
-                _buildScoreSlider(
-                  'Tajwid',
-                  _tajwidScore,
-                  _tajwidController,
-                  (val) {
-                    setState(() {
-                      _tajwidScore = val.toInt();
-                      _tajwidController.text = _tajwidScore.toString();
-                    });
-                  },
-                  isDark,
-                ),
+                _buildScoreSlider('Tajwid', _tajwidScore, _tajwidController, (
+                  val,
+                ) {
+                  setState(() {
+                    _tajwidScore = val.toInt();
+                    _tajwidController.text = _tajwidScore.toString();
+                  });
+                }, isDark),
                 _buildScoreSlider(
                   'Kelancaran',
                   _lancarScore,
@@ -136,7 +142,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: primaryColor.withOpacity(0.1),
+            color: primaryColor.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Icon(Icons.stars_rounded, color: primaryColor),
@@ -148,18 +154,11 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
             children: [
               Text(
                 'Rubrik Penilaian Hafalan',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
+                style: AppTypography.titleMedium(isDark: isDark),
               ),
               Text(
                 widget.santri.name,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  color: isDark ? Colors.white60 : Colors.black54,
-                ),
+                style: AppTypography.bodySmall(isDark: isDark),
               ),
             ],
           ),
@@ -169,14 +168,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
   }
 
   Widget _buildSectionTitle(String title, bool isDark) {
-    return Text(
-      title,
-      style: GoogleFonts.plusJakartaSans(
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-        color: isDark ? Colors.white70 : Colors.black87,
-      ),
-    );
+    return Text(title, style: AppTypography.bodyBold(isDark: isDark));
   }
 
   Widget _buildTypeSelector(Color primaryColor, bool isDark) {
@@ -197,23 +189,19 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                       color:
                           isSelected
                               ? primaryColor
-                              : (isDark
-                                  ? Colors.white.withOpacity(0.08)
-                                  : Colors.white.withOpacity(0.4)),
+                              : AppColors.surfaceControl(isDark),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color:
                             isSelected
-                                ? primaryColor.withOpacity(0.5)
-                                : (isDark
-                                    ? Colors.white12
-                                    : Colors.white.withOpacity(0.8)),
+                                ? primaryColor.withValues(alpha: 0.5)
+                                : AppColors.borderSubtle(isDark),
                       ),
                       boxShadow:
                           isSelected
                               ? [
                                 BoxShadow(
-                                  color: primaryColor.withOpacity(0.3),
+                                  color: primaryColor.withValues(alpha: 0.3),
                                   blurRadius: 8,
                                   offset: const Offset(0, 4),
                                 ),
@@ -229,8 +217,8 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                               isSelected ? FontWeight.w700 : FontWeight.w600,
                           color:
                               isSelected
-                                  ? Colors.white
-                                  : (isDark ? Colors.white70 : Colors.black87),
+                                  ? AppColors.onAccent(primaryColor)
+                                  : AppColors.textPrimary(isDark),
                         ),
                       ),
                     ),
@@ -252,32 +240,38 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
         // 1. Check if query is numeric (Search by Number)
         final queryNumber = int.tryParse(query);
         if (queryNumber != null && queryNumber > 0 && queryNumber <= 114) {
-          final surah = QuranData.surahs.firstWhere((s) => s.number == queryNumber);
+          final surah = QuranData.surahs.firstWhere(
+            (s) => s.number == queryNumber,
+          );
           return [surah];
         }
 
         // 2. String based matching
-        final results = QuranData.surahs.where((Surah option) {
-          final cleanName = option.name.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
-          final cleanQuery = query.replaceAll(RegExp(r'[^a-z]'), '');
-          
-          return option.name.toLowerCase().contains(query) || 
-                 cleanName.contains(cleanQuery);
-        }).toList();
+        final results =
+            QuranData.surahs.where((Surah option) {
+              final cleanName = option.name.toLowerCase().replaceAll(
+                RegExp(r'[^a-z]'),
+                '',
+              );
+              final cleanQuery = query.replaceAll(RegExp(r'[^a-z]'), '');
+
+              return option.name.toLowerCase().contains(query) ||
+                  cleanName.contains(cleanQuery);
+            }).toList();
 
         // 3. Smart Sorting: exact match > starts with > contains
         results.sort((a, b) {
           final aLower = a.name.toLowerCase();
           final bLower = b.name.toLowerCase();
-          
+
           if (aLower == query) return -1;
           if (bLower == query) return 1;
-          
+
           final aStarts = aLower.startsWith(query);
           final bStarts = bLower.startsWith(query);
           if (aStarts && !bStarts) return -1;
           if (!aStarts && bStarts) return 1;
-          
+
           return 0;
         });
 
@@ -298,17 +292,16 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
             borderRadius: BorderRadius.circular(16),
             color: Colors.transparent,
             child: Container(
-              width: MediaQuery.of(context).size.width - 72, // match field width
+              width:
+                  MediaQuery.of(context).size.width - 72, // match field width
               margin: const EdgeInsets.only(top: 4),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                color: AppColors.glassModal(isDark),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
-                ),
+                border: Border.all(color: AppColors.glassBorder(isDark)),
                 boxShadow: [
-                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 15,
                     offset: const Offset(0, 5),
                   ),
@@ -320,23 +313,26 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                   padding: EdgeInsets.zero,
                   shrinkWrap: true,
                   itemCount: options.length,
-                  separatorBuilder: (_, __) => Divider(
-                    height: 1, 
-                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.03)
-                  ),
+                  separatorBuilder:
+                      (_, __) =>
+                          Divider(height: 1, color: AppColors.divider(isDark)),
                   itemBuilder: (context, index) {
                     final surah = options.elementAt(index);
                     return InkWell(
                       onTap: () => onSelected(surah),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         child: Row(
                           children: [
                             Container(
                               width: 32,
                               height: 32,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1B5E20).withOpacity(0.1),
+                                color: Theme.of(context).colorScheme.primary
+                                    .withValues(alpha: isDark ? 0.18 : 0.1),
                                 shape: BoxShape.circle,
                               ),
                               child: Center(
@@ -345,7 +341,8 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF1B5E20),
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                               ),
@@ -360,14 +357,14 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.white : Colors.black87,
+                                      color: AppColors.textPrimary(isDark),
                                     ),
                                   ),
                                   Text(
-                                    'Juz ${surah.juz} • ${surah.numberOfAyahs} Ayat',
+                                    'Juz ${surah.juz} - ${surah.numberOfAyahs} Ayat',
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: 11,
-                                      color: isDark ? Colors.white38 : Colors.black38,
+                                      color: AppColors.textTertiary(isDark),
                                     ),
                                   ),
                                 ],
@@ -376,7 +373,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                             Icon(
                               Icons.arrow_forward_ios_rounded,
                               size: 12,
-                              color: isDark ? Colors.white10 : Colors.black.withOpacity(0.1),
+                              color: AppColors.borderSubtle(isDark),
                             ),
                           ],
                         ),
@@ -393,7 +390,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
         return TextFormField(
           controller: controller,
           focusNode: focusNode,
-          style: GoogleFonts.plusJakartaSans(fontSize: 14),
+          style: AppTypography.bodyMedium(isDark: isDark),
           decoration: _buildInputDecoration(
             isDark,
             'Cari nama atau nomor surah (1-114)...',
@@ -412,20 +409,20 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
           child: TextFormField(
             controller: _startAyatController,
             keyboardType: TextInputType.number,
-            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+            style: AppTypography.bodyMedium(isDark: isDark),
             decoration: _buildInputDecoration(isDark, 'Mulai', null),
             validator: (val) => (val == null || val.isEmpty) ? 'Mulai' : null,
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
-          child: Text('s/d', style: TextStyle(color: Colors.grey)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text('s/d', style: AppTypography.labelMedium(isDark: isDark)),
         ),
         Expanded(
           child: TextFormField(
             controller: _endAyatController,
             keyboardType: TextInputType.number,
-            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+            style: AppTypography.bodyMedium(isDark: isDark),
             decoration: _buildInputDecoration(isDark, 'Akhir', null).copyWith(
               suffixText: _selectedSurah != null ? '/$_maxAyat' : null,
             ),
@@ -456,13 +453,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                color: isDark ? Colors.white60 : Colors.black54,
-              ),
-            ),
+            Text(label, style: AppTypography.labelMedium(isDark: isDark)),
             Row(
               children: [
                 Container(
@@ -481,10 +472,12 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                     decoration: InputDecoration(
                       contentPadding: EdgeInsets.zero,
                       filled: true,
-                      fillColor: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.03),
+                      fillColor: AppColors.surfaceControl(isDark),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide.none,
+                        borderSide: BorderSide(
+                          color: AppColors.borderSubtle(isDark),
+                        ),
                       ),
                     ),
                     onChanged: (text) {
@@ -505,7 +498,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
                   '/ 100',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
-                    color: Colors.grey,
+                    color: AppColors.textTertiary(isDark),
                   ),
                 ),
               ],
@@ -516,14 +509,13 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
           data: SliderTheme.of(context).copyWith(
             trackHeight: 6,
             activeTrackColor: _getScoreColor(value),
-            inactiveTrackColor:
-                isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+            inactiveTrackColor: AppColors.surfaceControl(isDark),
             thumbColor: Colors.white,
             thumbShape: const RoundSliderThumbShape(
               enabledThumbRadius: 8,
               elevation: 4,
             ),
-            overlayColor: _getScoreColor(value).withOpacity(0.12),
+            overlayColor: _getScoreColor(value).withValues(alpha: 0.12),
             overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
             valueIndicatorShape: const PaddleSliderValueIndicatorShape(),
             valueIndicatorColor: _getScoreColor(value),
@@ -546,7 +538,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
     return TextFormField(
       controller: _notesController,
       maxLines: 2,
-      style: GoogleFonts.plusJakartaSans(fontSize: 13),
+      style: AppTypography.bodyMedium(isDark: isDark),
       decoration: _buildInputDecoration(
         isDark,
         'Tambahkan catatan khusus...',
@@ -563,7 +555,11 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
             onPressed: () => Navigator.pop(context),
             child: Text(
               'Batal',
-              style: GoogleFonts.plusJakartaSans(color: Colors.grey),
+              style: AppTypography.bodyBold(
+                color: AppColors.textSecondary(
+                  Theme.of(context).brightness == Brightness.dark,
+                ),
+              ),
             ),
           ),
         ),
@@ -582,7 +578,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
               'Simpan Nilai',
               style: GoogleFonts.plusJakartaSans(
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: AppColors.onAccent(primaryColor),
               ),
             ),
           ),
@@ -596,41 +592,17 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
     String hint,
     IconData? icon,
   ) {
-    return InputDecoration(
+    final theme = Theme.of(context);
+    return solariumInputDecoration(
+      context,
       hintText: hint,
-      prefixIcon:
-          icon != null
-              ? Icon(
-                icon,
-                size: 20,
-                color: const Color(0xFF1B5E20).withOpacity(0.7),
-              )
-              : null,
-      filled: true,
-      fillColor:
-          isDark
-              ? Colors.white.withOpacity(0.05)
-              : Colors.white.withOpacity(0.3),
+      prefixIcon: icon,
+      accentColor: theme.colorScheme.primary,
+      fillColor: AppColors.surfaceControl(isDark),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       hintStyle: GoogleFonts.plusJakartaSans(
-        color: isDark ? Colors.white38 : Colors.black38,
+        color: AppColors.textTertiary(isDark),
         fontSize: 14,
-      ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: isDark ? Colors.white12 : Colors.white.withOpacity(0.6),
-        ),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: isDark ? Colors.white10 : Colors.white.withOpacity(0.4),
-        ),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF1B5E20), width: 1.5),
       ),
     );
   }
@@ -651,10 +623,7 @@ class _MentorProgressDialogState extends State<MentorProgressDialog> {
         'startAyat': start,
         'endAyat': end,
         'type': _submissionType,
-        'assessment': {
-          'tajwid': _tajwidScore,
-          'lancar': _lancarScore,
-        },
+        'assessment': {'tajwid': _tajwidScore, 'lancar': _lancarScore},
         'notes': _notesController.text,
         'date': DateTime.now(),
       };

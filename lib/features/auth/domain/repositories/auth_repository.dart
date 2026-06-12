@@ -5,14 +5,18 @@ import '../../data/models/user_model.dart';
 class User {
   final String id;
   final String name;
+  final String? email;
   final UserRole role;
   final String token;
+  final Map<String, String> personalia;
 
   User({
     required this.id,
     required this.name,
+    this.email,
     required this.role,
     required this.token,
+    this.personalia = const {},
   });
 }
 

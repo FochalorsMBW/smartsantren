@@ -79,13 +79,13 @@ class SolariumToast {
               Positioned(
                 left: 16,
                 right: 16,
-                bottom: fromTop
-                    ? null
-                    : (bottomInset > 0 ? bottomInset + 24 : 32),
+                bottom:
+                    fromTop ? null : (bottomInset > 0 ? bottomInset + 24 : 32),
                 top: fromTop ? media.padding.top + 16 : null,
                 child: _ToastContent(
                   message: message,
                   backgroundColor: backgroundColor,
+                  isSuccess: isSuccess,
                   isError: isError,
                 ),
               ),
@@ -127,7 +127,16 @@ class AppPopup {
       isScrollControlled: true,
       enableDrag: enableDrag,
       backgroundColor: Colors.transparent,
-      builder: builder,
+      builder: (sheetContext) {
+        return AnimatedPadding(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+          ),
+          child: builder(sheetContext),
+        );
+      },
     );
   }
 
@@ -149,11 +158,13 @@ class AppPopup {
 class _ToastContent extends StatefulWidget {
   final String message;
   final Color backgroundColor;
+  final bool isSuccess;
   final bool isError;
 
   const _ToastContent({
     required this.message,
     required this.backgroundColor,
+    this.isSuccess = true,
     this.isError = false,
   });
 
@@ -174,17 +185,11 @@ class _ToastContentState extends State<_ToastContent>
       vsync: this,
       duration: const Duration(milliseconds: 260),
     );
-    _opacity = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOut,
-    );
+    _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _offset = Tween<Offset>(
       begin: const Offset(0, 0.25),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     _controller.forward();
   }
@@ -214,7 +219,9 @@ class _ToastContentState extends State<_ToastContent>
               Icon(
                 widget.isError
                     ? Icons.error_outline_rounded
-                    : Icons.check_circle_rounded,
+                    : widget.isSuccess
+                    ? Icons.check_circle_rounded
+                    : Icons.info_outline_rounded,
                 size: 18,
                 color: Colors.white,
               ),
@@ -223,9 +230,9 @@ class _ToastContentState extends State<_ToastContent>
                 child: Text(
                   widget.message,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -237,4 +244,3 @@ class _ToastContentState extends State<_ToastContent>
     );
   }
 }
-

@@ -9,18 +9,20 @@ class SolariumAnimatedIndexedStack extends StatefulWidget {
   final Curve curve;
 
   const SolariumAnimatedIndexedStack({
-    Key? key,
+    super.key,
     required this.index,
     required this.children,
     this.duration = const Duration(milliseconds: 500),
     this.curve = Curves.easeInOutCubicEmphasized,
-  }) : super(key: key);
+  });
 
   @override
-  State<SolariumAnimatedIndexedStack> createState() => _SolariumAnimatedIndexedStackState();
+  State<SolariumAnimatedIndexedStack> createState() =>
+      _SolariumAnimatedIndexedStackState();
 }
 
-class _SolariumAnimatedIndexedStackState extends State<SolariumAnimatedIndexedStack>
+class _SolariumAnimatedIndexedStackState
+    extends State<SolariumAnimatedIndexedStack>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _animation;
@@ -96,10 +98,14 @@ class _SolariumAnimatedIndexedStackState extends State<SolariumAnimatedIndexedSt
               child: Opacity(
                 opacity: opacity.clamp(0.0, 1.0),
                 child: Transform.translate(
-                  offset: Offset(offset.dx * MediaQuery.of(context).size.width, 0),
-                  child: i == _currentIndex || i == _prevIndex 
-                    ? widget.children[i] 
-                    : const SizedBox.shrink(),
+                  offset: Offset(
+                    offset.dx * MediaQuery.of(context).size.width,
+                    0,
+                  ),
+                  child:
+                      i == _currentIndex || i == _prevIndex
+                          ? widget.children[i]
+                          : const SizedBox.shrink(),
                 ),
               ),
             );

@@ -4,9 +4,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:smartsantren/core/access/access_cubit.dart';
+import 'package:smartsantren/core/settings/settings_cubit.dart';
 import 'package:smartsantren/core/services/secure_storage_service.dart';
 import 'package:smartsantren/core/theme/theme_cubit.dart';
 import 'package:smartsantren/features/auth/data/repositories/auth_repository_impl.dart';
@@ -14,6 +17,7 @@ import 'package:smartsantren/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:smartsantren/features/auth/presentation/pages/login_page.dart';
 import 'package:smartsantren/features/admin/presentation/cubit/admin_cubit.dart';
 import 'package:smartsantren/features/mentor/data/repositories/santri_repository_impl.dart';
+import 'package:smartsantren/features/mentor/domain/repositories/santri_repository.dart';
 import 'package:smartsantren/features/santri/presentation/cubit/santri_cubit.dart';
 import 'package:smartsantren/features/notifications/presentation/cubit/notification_cubit.dart';
 import 'package:smartsantren/main.dart' show SmartSantrenApp;
@@ -22,8 +26,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final Map<String, String> secureStore = {};
-  const MethodChannel secureStorageChannel =
-      MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  const MethodChannel secureStorageChannel = MethodChannel(
+    'plugins.it_nomads.com/flutter_secure_storage',
+  );
 
   final originalHttpOverrides = HttpOverrides.current;
 
@@ -32,58 +37,79 @@ void main() {
 
     HttpOverrides.global = _TestHttpOverrides();
 
-    secureStorageChannel.setMockMethodCallHandler((call) async {
-      switch (call.method) {
-        case 'write':
-          secureStore[call.arguments['key'] as String] =
-              call.arguments['value'] as String? ?? '';
-          return null;
-        case 'read':
-          return secureStore[call.arguments['key'] as String];
-        case 'delete':
-          secureStore.remove(call.arguments['key'] as String);
-          return null;
-        case 'deleteAll':
-          secureStore.clear();
-          return null;
-        case 'readAll':
-          return Map<String, String>.from(secureStore);
-        case 'containsKey':
-          return secureStore.containsKey(call.arguments['key'] as String);
-        default:
-          return null;
-      }
-    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureStorageChannel, (call) async {
+          switch (call.method) {
+            case 'write':
+              secureStore[call.arguments['key'] as String] =
+                  call.arguments['value'] as String? ?? '';
+              return null;
+            case 'read':
+              return secureStore[call.arguments['key'] as String];
+            case 'delete':
+              secureStore.remove(call.arguments['key'] as String);
+              return null;
+            case 'deleteAll':
+              secureStore.clear();
+              return null;
+            case 'readAll':
+              return Map<String, String>.from(secureStore);
+            case 'containsKey':
+              return secureStore.containsKey(call.arguments['key'] as String);
+            default:
+              return null;
+          }
+        });
   });
 
   tearDownAll(() async {
-    secureStorageChannel.setMockMethodCallHandler(null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureStorageChannel, null);
     HttpOverrides.global = originalHttpOverrides;
   });
 
   testWidgets('App boots to Login when no session', (tester) async {
     final secureStorage = SecureStorageService();
     final authRepository = AuthRepositoryImpl(secureStorage: secureStorage);
+    final SantriRepository santriRepository = SantriRepositoryImpl();
 
     final authCubit = AuthCubit(
       authRepository: authRepository,
       secureStorage: secureStorage,
     );
     final themeCubit = ThemeCubit();
+    final settingsCubit = SettingsCubit();
+    final accessCubit = AccessCubit(secureStorage);
+
+    await settingsCubit.loadSettings();
+    await accessCubit.init();
 
     await authCubit.checkAuthStatus();
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: authCubit),
-          BlocProvider.value(value: themeCubit),
-          BlocProvider(
-            create: (_) => AdminCubit(SantriRepositoryImpl())..fetchAdminData(),
-          ),
-          BlocProvider(create: (_) => SantriCubit()..loadSantri()),
-          BlocProvider(create: (_) => NotificationCubit()..loadNotifications()),
-        ],
-        child: const SmartSantrenApp(),
+      ListenableProvider<SantriRepository>.value(
+        value: santriRepository,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: authCubit),
+            BlocProvider.value(value: themeCubit),
+            BlocProvider.value(value: settingsCubit),
+            BlocProvider(
+              create: (_) => AdminCubit(santriRepository)..fetchAdminData(),
+            ),
+            BlocProvider(
+              create:
+                  (_) => SantriCubit(
+                    repository: santriRepository,
+                    authCubit: authCubit,
+                  ),
+            ),
+            BlocProvider(
+              create: (_) => NotificationCubit()..loadNotifications(),
+            ),
+            BlocProvider.value(value: accessCubit),
+          ],
+          child: const SmartSantrenApp(),
+        ),
       ),
     );
 
@@ -215,7 +241,9 @@ class _TestHttpClientResponse extends Stream<List<int>>
     void Function()? onDone,
     bool? cancelOnError,
   }) {
-    return Stream<List<int>>.fromIterable(<List<int>>[_transparentImage]).listen(
+    return Stream<List<int>>.fromIterable(<List<int>>[
+      _transparentImage,
+    ]).listen(
       onData,
       onError: onError,
       onDone: onDone,
@@ -226,4 +254,3 @@ class _TestHttpClientResponse extends Stream<List<int>>
   @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
-

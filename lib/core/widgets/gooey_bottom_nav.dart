@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smartsantren/core/theme/app_colors.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Data model for each tab item
@@ -42,7 +43,7 @@ class GooeyBottomNav extends StatefulWidget {
   final double itemHeight;
 
   const GooeyBottomNav({
-    Key? key,
+    super.key,
     required this.items,
     required this.currentIndex,
     required this.onIndexChanged,
@@ -50,7 +51,7 @@ class GooeyBottomNav extends StatefulWidget {
     required this.accentColor,
     this.isDark = false,
     this.itemHeight = 64,
-  }) : super(key: key);
+  });
 
   @override
   State<GooeyBottomNav> createState() => _GooeyBottomNavState();
@@ -108,16 +109,10 @@ class _GooeyBottomNavState extends State<GooeyBottomNav>
           child: Container(
             height: widget.itemHeight,
             decoration: BoxDecoration(
-              color:
-                  widget.isDark
-                      ? Colors.black.withOpacity(0.65)
-                      : Colors.white.withOpacity(0.85),
+              color: AppColors.glassAmbient(widget.isDark),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                color:
-                    widget.isDark
-                        ? Colors.white.withOpacity(0.12)
-                        : Colors.black.withOpacity(0.08),
+                color: AppColors.glassBorderSubtle(widget.isDark),
                 width: 0.8,
               ),
             ),
@@ -276,22 +271,22 @@ class _FloatingBranchOverlayState extends State<_FloatingBranchOverlay>
                     children: [
                       Container(
                         width: 160, // Wider pill for labels
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 8,
+                        ),
                         decoration: BoxDecoration(
-                          color:
-                              widget.isDark
-                                  ? const Color(0xFF1E1E1E).withOpacity(0.95)
-                                  : Colors.white.withOpacity(0.95),
+                          color: AppColors.glassAmbient(widget.isDark),
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.2),
+                              color: Colors.black.withValues(alpha: 0.2),
                               blurRadius: 20,
                               offset: const Offset(0, 8),
                             ),
                           ],
                           border: Border.all(
-                            color: widget.accentColor.withOpacity(0.25),
+                            color: widget.accentColor.withValues(alpha: 0.25),
                             width: 1.5,
                           ),
                         ),
@@ -316,8 +311,12 @@ class _FloatingBranchOverlayState extends State<_FloatingBranchOverlay>
                                   Container(
                                     width: 1,
                                     height: 10,
-                                    margin: const EdgeInsets.symmetric(vertical: 2),
-                                    color: widget.accentColor.withOpacity(0.2),
+                                    margin: const EdgeInsets.symmetric(
+                                      vertical: 2,
+                                    ),
+                                    color: widget.accentColor.withValues(
+                                      alpha: 0.2,
+                                    ),
                                   ),
                                 InkWell(
                                   onTap: () => widget.onSelected(subItem.label),
@@ -325,9 +324,15 @@ class _FloatingBranchOverlayState extends State<_FloatingBranchOverlay>
                                   child: AnimatedBuilder(
                                     animation: itemAnimation,
                                     builder: (context, child) {
-                                      final opacity = itemAnimation.value.clamp(0.0, 1.0);
+                                      final opacity = itemAnimation.value.clamp(
+                                        0.0,
+                                        1.0,
+                                      );
                                       return Transform.translate(
-                                        offset: Offset(0, (1 - itemAnimation.value) * 10),
+                                        offset: Offset(
+                                          0,
+                                          (1 - itemAnimation.value) * 10,
+                                        ),
                                         child: Opacity(
                                           opacity: opacity,
                                           child: child,
@@ -350,13 +355,15 @@ class _FloatingBranchOverlayState extends State<_FloatingBranchOverlay>
                                           Expanded(
                                             child: Text(
                                               subItem.label,
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: widget.isDark
-                                                    ? Colors.white
-                                                    : Colors.black87,
-                                              ),
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color:
+                                                        widget.isDark
+                                                            ? Colors.white
+                                                            : Colors.black87,
+                                                  ),
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
@@ -379,8 +386,8 @@ class _FloatingBranchOverlayState extends State<_FloatingBranchOverlay>
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              widget.accentColor.withOpacity(0.4),
-                              widget.accentColor.withOpacity(0),
+                              widget.accentColor.withValues(alpha: 0.4),
+                              widget.accentColor.withValues(alpha: 0),
                             ],
                           ),
                         ),
@@ -468,18 +475,18 @@ class _GooeyBlobPainter extends CustomPainter {
     // ── Paints ───────────────────────────────────────────────────────────────
     final blobPaint =
         Paint()
-          ..color = accentColor.withOpacity(isDark ? 0.30 : 0.18)
+          ..color = accentColor.withValues(alpha: isDark ? 0.30 : 0.18)
           ..style = PaintingStyle.fill;
 
     final glowPaint =
         Paint()
-          ..color = accentColor.withOpacity(isDark ? 0.14 : 0.09)
+          ..color = accentColor.withValues(alpha: isDark ? 0.14 : 0.09)
           ..style = PaintingStyle.fill
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
 
     final highlightPaint =
         Paint()
-          ..color = accentColor.withOpacity(isDark ? 0.55 : 0.50)
+          ..color = accentColor.withValues(alpha: isDark ? 0.55 : 0.50)
           ..style = PaintingStyle.fill;
 
     // ── Draw Glow ────────────────────────────────────────────────────────────
@@ -545,8 +552,8 @@ class _GooeyNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final unselectedColor =
         isDark
-            ? Colors.white.withOpacity(0.35)
-            : Colors.black.withOpacity(0.30);
+            ? Colors.white.withValues(alpha: 0.35)
+            : Colors.black.withValues(alpha: 0.30);
 
     return GestureDetector(
       onTapDown: (details) => onTap(details.globalPosition),
@@ -623,11 +630,11 @@ class GooeyPageTransition extends StatelessWidget {
   final bool goingRight;
 
   const GooeyPageTransition({
-    Key? key,
+    super.key,
     required this.child,
     required this.animation,
     required this.goingRight,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

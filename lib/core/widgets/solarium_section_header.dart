@@ -26,8 +26,8 @@ class SolariumSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent =
-        accentColor ?? (isDark ? Colors.greenAccent : const Color(0xFF1B5E20));
+    final effectiveAccent =
+        accentColor ?? Theme.of(context).colorScheme.primary;
 
     return Padding(
       padding: padding,
@@ -56,7 +56,8 @@ class SolariumSectionHeader extends StatelessWidget {
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
-                          color: isDark ? Colors.white38 : const Color(0xFF78716C),
+                          color:
+                              isDark ? Colors.white38 : const Color(0xFF78716C),
                         ),
                       ),
                     ],
@@ -67,7 +68,7 @@ class SolariumSectionHeader extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onAction,
                   style: TextButton.styleFrom(
-                    foregroundColor: accent,
+                    foregroundColor: effectiveAccent,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 8,
@@ -76,9 +77,10 @@ class SolariumSectionHeader extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  icon: actionIcon != null
-                      ? Icon(actionIcon!, size: 16)
-                      : const SizedBox.shrink(),
+                  icon:
+                      actionIcon != null
+                          ? Icon(actionIcon!, size: 16)
+                          : const SizedBox.shrink(),
                   label: Text(
                     actionLabel!,
                     style: GoogleFonts.plusJakartaSans(

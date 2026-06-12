@@ -7,10 +7,10 @@ class MaintenanceModeDialog extends StatelessWidget {
   final VoidCallback onConfirm;
 
   const MaintenanceModeDialog({
-    Key? key,
+    super.key,
     required this.isActivating,
     required this.onConfirm,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -155,11 +155,7 @@ class MaintenanceModeDialog extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          icon,
-          size: 18,
-          color: isDark ? Colors.white38 : Colors.black38,
-        ),
+        Icon(icon, size: 18, color: isDark ? Colors.white38 : Colors.black38),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

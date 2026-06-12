@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:skeletonizer/skeletonizer.dart';
+import '../../../../core/widgets/solarium_skeleton.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../cubit/admin_cubit.dart';
 import '../../../mentor/data/models/santri_model.dart';
@@ -30,8 +30,9 @@ class _RegisteredSantriManagementScreenState
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const deepGreen = Color(0xFF1B5E20);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accentColor = theme.colorScheme.primary;
     final isDesktop = MediaQuery.of(context).size.width > 900;
 
     return BlocBuilder<AdminCubit, AdminState>(
@@ -39,14 +40,14 @@ class _RegisteredSantriManagementScreenState
         if (state is AdminLoading) {
           return Scaffold(
             backgroundColor: Colors.transparent,
-            body: Skeletonizer(
+            body: SolariumSkeleton(
               enabled: true,
               child: CustomScrollView(
                 slivers: buildRegisteredSantriDirectorySlivers(
                   context: context,
-                  state: _skeletonState(isDark, deepGreen),
+                  state: _skeletonState(isDark, accentColor),
                   isDark: isDark,
-                  accentColor: isDark ? Colors.greenAccent : deepGreen,
+                  accentColor: accentColor,
                   isDesktop: isDesktop,
                   searchController: _searchController,
                   includeStandaloneHero: true,
@@ -57,31 +58,28 @@ class _RegisteredSantriManagementScreenState
         }
 
         if (state is AdminLoaded) {
-          final accentColor = isDark ? Colors.greenAccent : deepGreen;
+          _ensureDirectoryLoaded(context, state);
+
           return Scaffold(
             backgroundColor: Colors.transparent,
             floatingActionButton: FloatingActionButton(
               onPressed:
                   () => showDialog(
                     context: context,
-                    builder: (_) => AddUserFormDialog(
-                      initialRole: UserRole.santri,
-                    ),
+                    builder:
+                        (_) => AddUserFormDialog(initialRole: UserRole.santri),
                   ),
               backgroundColor: accentColor,
               shape: const CircleBorder(),
               elevation: 4,
               child: const Icon(Icons.add, color: Colors.white),
             ),
-            body: Skeletonizer(
+            body: SolariumSkeleton(
               enabled: false,
               child: NotificationListener<ScrollNotification>(
                 onNotification: (scrollInfo) {
-                  if (!state.isLoadingMore &&
-                      !state.hasReachedMax &&
-                      scrollInfo.metrics.pixels >=
-                          scrollInfo.metrics.maxScrollExtent - 200) {
-                    context.read<AdminCubit>().loadMore();
+                  if (scrollInfo.metrics.extentAfter < 480) {
+                    context.read<AdminCubit>().loadMoreSantriDirectory();
                     return true;
                   }
                   return false;
@@ -108,14 +106,30 @@ class _RegisteredSantriManagementScreenState
     );
   }
 
-  AdminLoaded _skeletonState(bool isDark, Color deepGreen) {
+  int _directoryLimit(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= 900) return 80;
+    if (width >= 600) return 60;
+    return 40;
+  }
+
+  void _ensureDirectoryLoaded(BuildContext context, AdminLoaded state) {
+    final limit = _directoryLimit(context);
+    if (!state.santriDirectory.shouldLoadInitial(limit)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
+      context.read<AdminCubit>().refreshSantriDirectory(limit: limit);
+    });
+  }
+
+  AdminLoaded _skeletonState(bool isDark, Color accentColor) {
     return AdminLoaded(
       [],
       List.generate(
         10,
         (i) => SantriModel(
           id: 'S00$i',
-          name: 'Loading Name Placeholder',
+          name: 'Memuat data santri',
           photoUrl: '',
           progressList: [],
           history: [],

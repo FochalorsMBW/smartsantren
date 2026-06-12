@@ -1,5 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:smartsantren/core/theme/app_colors.dart';
+
+enum SolariumGlassVariant { ambient, card, panel, modal, control }
 
 /// SolariumCard — The core building block of the Solarium design system.
 /// A warm-tinted frosted glass card with iOS-style aesthetics.
@@ -19,9 +22,10 @@ class SolariumCard extends StatelessWidget {
   final double? width;
   final double? height;
   final BoxConstraints? constraints;
+  final SolariumGlassVariant glassVariant;
 
   const SolariumCard({
-    Key? key,
+    super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.margin = const EdgeInsets.only(bottom: 12),
@@ -31,13 +35,14 @@ class SolariumCard extends StatelessWidget {
     this.onTap,
     this.border,
     this.shadows,
-    this.enableBlur = true,
+    this.enableBlur = false,
     this.isLiquid,
     this.useRepaintBoundary = false,
     this.width,
     this.height,
     this.constraints,
-  }) : super(key: key);
+    this.glassVariant = SolariumGlassVariant.card,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -45,21 +50,24 @@ class SolariumCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Solarium warm tint — adapts gracefully to dark mode
-    final defaultTint =
-        isDark
-            ? Colors.white.withValues(alpha: 0.07)
-            : Colors.white.withValues(alpha: 0.75); // Slightly more solid in light mode
+    final defaultTint = _glassTint(isDark, shouldBlur: shouldBlur);
 
     final borderColor =
-        isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.black.withValues(alpha: 0.06); // Darker tint for definition
+        glassVariant == SolariumGlassVariant.control
+            ? AppColors.glassBorderSubtle(isDark)
+            : AppColors.glassBorder(isDark);
 
     final defaultShadows =
         isDark
-            ? <BoxShadow>[]
+            ? [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.26),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+                spreadRadius: -8,
+              ),
+            ]
             : [
-              // Premium multi-layer shadow for depth
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 24,
@@ -74,13 +82,7 @@ class SolariumCard extends StatelessWidget {
             ];
 
     // Adjust tint for performance mode (slightly more opaque if blur is disabled)
-    final effectiveTint =
-        tintColor ??
-        (shouldBlur
-            ? defaultTint
-            : (isDark
-                ? const Color(0xFF1A1A1A).withValues(alpha: 0.75)
-                : Colors.white.withValues(alpha: 0.92)));
+    final effectiveTint = tintColor ?? defaultTint;
 
     final cardContent = Container(
       width: width,
@@ -113,6 +115,27 @@ class SolariumCard extends StatelessWidget {
       ),
     );
   }
+
+  Color _glassTint(bool isDark, {required bool shouldBlur}) {
+    switch (glassVariant) {
+      case SolariumGlassVariant.ambient:
+        return shouldBlur
+            ? AppColors.glassAmbient(isDark)
+            : AppColors.glassCard(isDark);
+      case SolariumGlassVariant.card:
+        return shouldBlur
+            ? AppColors.glassCard(isDark)
+            : AppColors.glassPanel(isDark);
+      case SolariumGlassVariant.panel:
+        return shouldBlur
+            ? AppColors.glassPanel(isDark)
+            : AppColors.glassModal(isDark);
+      case SolariumGlassVariant.modal:
+        return AppColors.glassModal(isDark);
+      case SolariumGlassVariant.control:
+        return AppColors.surfaceControl(isDark);
+    }
+  }
 }
 
 /// A simpler version without blur — for performance-sensitive lists.
@@ -124,13 +147,13 @@ class SolariumSurface extends StatelessWidget {
   final VoidCallback? onTap;
 
   const SolariumSurface({
-    Key? key,
+    super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.margin = const EdgeInsets.only(bottom: 10),
     this.borderRadius = 16,
     this.onTap,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -140,20 +163,17 @@ class SolariumSurface extends StatelessWidget {
     return Container(
       margin: margin,
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+        color: AppColors.surfaceCard(isDark),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(
-          color:
-              isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.08), // Stronger border
-        ),
+        border: Border.all(color: AppColors.border(isDark)),
         boxShadow:
             isDark
                 ? []
                 : [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06), // Deeper shadow
+                    color: Colors.black.withValues(
+                      alpha: 0.06,
+                    ), // Deeper shadow
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),

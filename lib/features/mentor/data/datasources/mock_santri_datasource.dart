@@ -179,7 +179,7 @@ class MockSantriDataSource {
       name: 'Ahmad Syafiq',
       email: 'santri@smartsantren.id',
       role: UserRole.santri,
-      personalia: {'gender': 'L'},
+      personalia: {'gender': 'L', 'santriId': 'S001'},
     ),
   ];
 
@@ -221,6 +221,16 @@ class MockSantriDataSource {
         'Dian Sastro',
       ];
       final name = index < names.length ? names[index] : 'Santri ${index + 1}';
+      const femaleNames = {
+        'Kurnia Fitriani',
+        'Laila Sari',
+        'Mawar Melati',
+        'Putri Malu',
+        'Rani Sofia',
+        'Vina Panduwinata',
+        'Citra Kirana',
+        'Dian Sastro',
+      };
       return SantriModel(
         id: id,
         name: name,
@@ -232,7 +242,7 @@ class MockSantriDataSource {
             'https://ui-avatars.com/api/?name=${name.replaceAll(' ', '+')}&background=random',
         mentorId: '201',
         personalia: {
-          'gender': index % 5 == 0 ? 'P' : 'L',
+          'gender': femaleNames.contains(name) ? 'P' : 'L',
           'tahunMasuk': '2023',
           'pob': 'Semarang',
           'dob': '01/01/2010',

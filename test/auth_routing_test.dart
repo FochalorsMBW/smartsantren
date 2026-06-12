@@ -4,18 +4,27 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:smartsantren/core/access/access_cubit.dart';
+import 'package:smartsantren/core/settings/settings_cubit.dart';
 import 'package:smartsantren/core/services/secure_storage_service.dart';
 import 'package:smartsantren/core/theme/theme_cubit.dart';
+import 'package:smartsantren/core/widgets/solarium_background.dart';
+import 'package:smartsantren/core/widgets/solarium_floating_bottom_nav.dart';
 import 'package:smartsantren/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:smartsantren/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:smartsantren/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:smartsantren/features/mentor/presentation/pages/mentor_dashboard_page.dart';
+import 'package:smartsantren/features/santri/presentation/pages/santri_access_archived_page.dart';
 import 'package:smartsantren/features/santri/presentation/pages/santri_dashboard_page.dart';
 import 'package:smartsantren/features/admin/presentation/cubit/admin_cubit.dart';
 import 'package:smartsantren/features/mentor/data/repositories/santri_repository_impl.dart';
+import 'package:smartsantren/features/mentor/domain/repositories/santri_repository.dart';
+import 'package:smartsantren/features/notifications/presentation/widgets/notification_button.dart';
 import 'package:smartsantren/features/santri/presentation/cubit/santri_cubit.dart';
 import 'package:smartsantren/features/notifications/presentation/cubit/notification_cubit.dart';
 import 'package:smartsantren/main.dart' show SmartSantrenApp;
@@ -24,8 +33,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final Map<String, String> secureStore = {};
-  const MethodChannel secureStorageChannel =
-      MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  const MethodChannel secureStorageChannel = MethodChannel(
+    'plugins.it_nomads.com/flutter_secure_storage',
+  );
 
   final originalHttpOverrides = HttpOverrides.current;
 
@@ -34,50 +44,71 @@ void main() {
 
     HttpOverrides.global = _TestHttpOverrides();
 
-    secureStorageChannel.setMockMethodCallHandler((call) async {
-      switch (call.method) {
-        case 'write':
-          secureStore[call.arguments['key'] as String] =
-              call.arguments['value'] as String? ?? '';
-          return null;
-        case 'read':
-          return secureStore[call.arguments['key'] as String];
-        case 'delete':
-          secureStore.remove(call.arguments['key'] as String);
-          return null;
-        case 'deleteAll':
-          secureStore.clear();
-          return null;
-        case 'readAll':
-          return Map<String, String>.from(secureStore);
-        case 'containsKey':
-          return secureStore.containsKey(call.arguments['key'] as String);
-        default:
-          return null;
-      }
-    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureStorageChannel, (call) async {
+          switch (call.method) {
+            case 'write':
+              secureStore[call.arguments['key'] as String] =
+                  call.arguments['value'] as String? ?? '';
+              return null;
+            case 'read':
+              return secureStore[call.arguments['key'] as String];
+            case 'delete':
+              secureStore.remove(call.arguments['key'] as String);
+              return null;
+            case 'deleteAll':
+              secureStore.clear();
+              return null;
+            case 'readAll':
+              return Map<String, String>.from(secureStore);
+            case 'containsKey':
+              return secureStore.containsKey(call.arguments['key'] as String);
+            default:
+              return null;
+          }
+        });
   });
 
   tearDownAll(() async {
-    secureStorageChannel.setMockMethodCallHandler(null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureStorageChannel, null);
     HttpOverrides.global = originalHttpOverrides;
   });
 
   Future<void> pumpApp(WidgetTester tester, AuthCubit authCubit) async {
     final themeCubit = ThemeCubit();
+    final settingsCubit = SettingsCubit();
+    final SantriRepository santriRepository = SantriRepositoryImpl();
+    final accessCubit = AccessCubit(SecureStorageService());
+
+    await settingsCubit.loadSettings();
+    await accessCubit.init();
 
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: authCubit),
-          BlocProvider.value(value: themeCubit),
-          BlocProvider(
-            create: (_) => AdminCubit(SantriRepositoryImpl())..fetchAdminData(),
-          ),
-          BlocProvider(create: (_) => SantriCubit()..loadSantri()),
-          BlocProvider(create: (_) => NotificationCubit()..loadNotifications()),
-        ],
-        child: const SmartSantrenApp(),
+      ListenableProvider<SantriRepository>.value(
+        value: santriRepository,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: authCubit),
+            BlocProvider.value(value: themeCubit),
+            BlocProvider.value(value: settingsCubit),
+            BlocProvider(
+              create: (_) => AdminCubit(santriRepository)..fetchAdminData(),
+            ),
+            BlocProvider(
+              create:
+                  (_) => SantriCubit(
+                    repository: santriRepository,
+                    authCubit: authCubit,
+                  ),
+            ),
+            BlocProvider(
+              create: (_) => NotificationCubit()..loadNotifications(),
+            ),
+            BlocProvider.value(value: accessCubit),
+          ],
+          child: const SmartSantrenApp(),
+        ),
       ),
     );
   }
@@ -99,6 +130,45 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(AdminDashboardPage), findsOneWidget);
+    expect(find.byType(SolariumBackground), findsWidgets);
+    expect(find.byType(SolariumCurvedBottomNav), findsOneWidget);
+    expect(find.byType(CurvedNavigationBar), findsOneWidget);
+    expect(find.byTooltip('Dashboard'), findsWidgets);
+    expect(find.text('Dashboard'), findsWidgets);
+    expect(find.byType(NotificationButton), findsOneWidget);
+    expect(find.text('ON'), findsNothing);
+    expect(find.text('Sistem'), findsWidgets);
+    expect(find.text('Aktif'), findsWidgets);
+    expect(find.byTooltip('Tambah'), findsNothing);
+    expect(find.textContaining('5 santri baru'), findsNothing);
+    expect(
+      find.textContaining('2 santri belum memiliki pembimbing'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Santri').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.byTooltip('Tambah'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Mentor').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.byTooltip('Tambah'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Sistem').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.byTooltip('Tambah'), findsNothing);
+
+    await tester.tap(find.byTooltip('Dashboard').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.byTooltip('Tambah'), findsNothing);
     await authCubit.close();
   });
 
@@ -119,10 +189,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(MentorDashboardPage), findsOneWidget);
+    expect(find.byType(SolariumBackground), findsWidgets);
+    expect(find.byType(SolariumCurvedBottomNav), findsOneWidget);
+    expect(find.byType(CurvedNavigationBar), findsOneWidget);
+    expect(find.byTooltip('Bimbingan'), findsOneWidget);
+    expect(find.byType(NotificationButton), findsOneWidget);
     await authCubit.close();
   });
 
-  testWidgets('Routes to Santri dashboard after santri login', (tester) async {
+  testWidgets('Routes to archived Santri access after santri login', (
+    tester,
+  ) async {
     final secureStorage = SecureStorageService();
     final authRepository = AuthRepositoryImpl(secureStorage: secureStorage);
     final authCubit = AuthCubit(
@@ -138,7 +215,54 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byType(SantriDashboardPage), findsOneWidget);
+    expect(find.byType(SantriAccessArchivedPage), findsOneWidget);
+    expect(find.byType(SantriDashboardPage), findsNothing);
+    expect(find.byType(SolariumBackground), findsWidgets);
+    expect(find.byType(SolariumCurvedBottomNav), findsNothing);
+    expect(find.byType(CurvedNavigationBar), findsNothing);
+    expect(find.text('Akses Santri Diarsipkan'), findsOneWidget);
+    expect(find.text('Keluar'), findsOneWidget);
+    await authCubit.close();
+  });
+
+  testWidgets('Login quick access hides Santri demo option', (tester) async {
+    secureStore.clear();
+    final secureStorage = SecureStorageService();
+    final authRepository = AuthRepositoryImpl(secureStorage: secureStorage);
+    final authCubit = AuthCubit(
+      authRepository: authRepository,
+      secureStorage: secureStorage,
+    );
+
+    await pumpApp(tester, authCubit);
+    await authCubit.checkAuthStatus();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1600));
+
+    expect(find.text('Admin'), findsOneWidget);
+    expect(find.text('Mentor'), findsOneWidget);
+    expect(find.text('Santri'), findsNothing);
+    expect(
+      find.text('Mode santri diarsipkan mengikuti kebijakan zero gadget.'),
+      findsOneWidget,
+    );
+    expect(find.text('Daftar di sini'), findsNothing);
+    expect(
+      find.text('Akun santri dibuat oleh admin atau mentor.'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Lupa Password?'));
+    await tester.pump();
+    await tester.tap(find.text('Lupa Password?'));
+    await tester.pump();
+    expect(
+      find.text(
+        'Reset password dikelola admin pondok. Hubungi administrator untuk bantuan akses.',
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 3));
     await authCubit.close();
   });
 }
@@ -262,7 +386,9 @@ class _TestHttpClientResponse extends Stream<List<int>>
     void Function()? onDone,
     bool? cancelOnError,
   }) {
-    return Stream<List<int>>.fromIterable(<List<int>>[_transparentImage]).listen(
+    return Stream<List<int>>.fromIterable(<List<int>>[
+      _transparentImage,
+    ]).listen(
       onData,
       onError: onError,
       onDone: onDone,
@@ -273,5 +399,3 @@ class _TestHttpClientResponse extends Stream<List<int>>
   @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
-
-

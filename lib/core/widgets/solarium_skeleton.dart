@@ -7,8 +7,11 @@ class SolariumSkeleton extends StatelessWidget {
   final bool enabled;
   final Widget child;
 
-  const SolariumSkeleton({Key? key, required this.enabled, required this.child})
-    : super(key: key);
+  const SolariumSkeleton({
+    super.key,
+    required this.enabled,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {

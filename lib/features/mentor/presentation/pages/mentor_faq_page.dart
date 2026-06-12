@@ -8,11 +8,11 @@ class MentorFaqPage extends StatefulWidget {
   final VoidCallback? onBack;
 
   const MentorFaqPage({
-    Key? key,
+    super.key,
     required this.isDark,
     required this.accentColor,
     this.onBack,
-  }) : super(key: key);
+  });
 
   @override
   State<MentorFaqPage> createState() => _MentorFaqPageState();
@@ -31,7 +31,7 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
         category: 'Pendaftaran',
         question: 'Bagaimana cara mendaftarkan santri baru?',
         answer:
-            'Klik ikon "Lainnya" di sudut kanan bawah (atau tombol FAB "Kelola Santri"), lalu pilih "Pendaftaran Baru". Masukkan data lengkap santri (termasuk NIK dan target surah). Data ini akan dikirim ke Admin untuk disetujui.',
+            'Klik ikon "Lainnya" di sudut kanan bawah atau tombol "Kelola Santri", lalu pilih "Pendaftaran Baru". Masukkan data inti santri seperti nama, target hafalan, wilayah, wali, dan tahun masuk. Pengajuan akan masuk antrean Admin sebelum santri aktif.',
         icon: Icons.person_add_alt_1_rounded,
         color: widget.accentColor,
       ),
@@ -40,7 +40,7 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
         question:
             'Bagaimana cara menambahkan santri yang sudah terdaftar ke bimbingan saya?',
         answer:
-            'Jika santri sudah di-acc oleh Admin namun belum masuk grup Anda, gunakan opsi "Tambah Santri". Anda dapat mencari nama santri tersebut di database dan menambahkannya ke daftar bimbingan Anda secara langsung.',
+            'Jika santri sudah disetujui Admin tetapi belum memiliki pembimbing, gunakan opsi "Tambah Santri". Anda dapat mencari santri belum dibina dan menambahkannya ke daftar bimbingan sesuai izin akses.',
         icon: Icons.group_add_rounded,
         color: Colors.green,
       ),
@@ -56,7 +56,7 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
         category: 'Evaluasi',
         question: 'Kapan evaluasi mingguan muncul dan apa fungsinya?',
         answer:
-            'Evaluasi Mingguan digunakan untuk membuat ringkasan pencapaian santri selama sepekan. Rapor ini akan menjadi landasan untuk pelaporan ke orang tua dan Admin Pesantren.',
+            'Ringkasan Mingguan digunakan untuk melihat catatan bimbingan selama sepekan. Data ini menjadi landasan tindak lanjut mentor dan laporan ke Admin Pesantren.',
         icon: Icons.pending_actions_rounded,
         color: Colors.purple,
       ),
@@ -64,7 +64,7 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
         category: 'Sistem',
         question: 'Mengapa santri tidak muncul di riwayat saya?',
         answer:
-            'Ada kemungkinan koneksi internet Anda terputus saat sistem sinkronisasi, atau santri tersebut dipindahkan ke mentor lain oleh Admin. Hubungi Admin jika merasa ini sebuah kesalahan.',
+            'Santri hanya muncul jika masih berada dalam bimbingan Anda. Jika tidak terlihat, kemungkinan santri belum disetujui Admin, belum ditugaskan, atau sudah dipindahkan ke mentor lain melalui proses persetujuan.',
         icon: Icons.sync_problem_rounded,
         color: Colors.redAccent,
       ),
@@ -80,18 +80,22 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
 
   void _onSearchQueryChanged(String query) {
     setState(() {
-      _filteredFaqs = _allFaqs
-          .where((faq) =>
-              faq.question.toLowerCase().contains(query.toLowerCase()) ||
-              faq.answer.toLowerCase().contains(query.toLowerCase()) ||
-              faq.category.toLowerCase().contains(query.toLowerCase()))
-          .toList();
+      _filteredFaqs =
+          _allFaqs
+              .where(
+                (faq) =>
+                    faq.question.toLowerCase().contains(query.toLowerCase()) ||
+                    faq.answer.toLowerCase().contains(query.toLowerCase()) ||
+                    faq.category.toLowerCase().contains(query.toLowerCase()),
+              )
+              .toList();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,9 +108,12 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
               },
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: widget.accentColor.withOpacity(0.1),
+                  color: widget.accentColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -168,10 +175,19 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
               ),
               decoration: InputDecoration(
                 hintText: 'Cari panduan (mis. "Setoran" atau "Tambah Santri")',
-                hintStyle: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 13),
-                prefixIcon: Icon(Icons.search_rounded, color: widget.accentColor),
+                hintStyle: GoogleFonts.plusJakartaSans(
+                  color: Colors.grey,
+                  fontSize: 13,
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: widget.accentColor,
+                ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
               ),
             ),
           ),
@@ -184,7 +200,11 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Column(
                   children: [
-                    Icon(Icons.search_off_rounded, size: 48, color: Colors.grey.withOpacity(0.5)),
+                    Icon(
+                      Icons.search_off_rounded,
+                      size: 48,
+                      color: Colors.grey.withValues(alpha: 0.5),
+                    ),
                     const SizedBox(height: 16),
                     Text(
                       'Tidak ada panduan yang cocok dengan pencarian Anda.',
@@ -204,7 +224,8 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: _filteredFaqs.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 16),
+                separatorBuilder:
+                    (context, index) => const SizedBox(height: 16),
                 itemBuilder: (context, index) {
                   return _FaqAccordion(
                     item: _filteredFaqs[index],
@@ -239,16 +260,14 @@ class _FaqAccordion extends StatefulWidget {
   final _FaqItem item;
   final bool isDark;
 
-  const _FaqAccordion({
-    required this.item,
-    required this.isDark,
-  });
+  const _FaqAccordion({required this.item, required this.isDark});
 
   @override
   State<_FaqAccordion> createState() => _FaqAccordionState();
 }
 
-class _FaqAccordionState extends State<_FaqAccordion> with SingleTickerProviderStateMixin {
+class _FaqAccordionState extends State<_FaqAccordion>
+    with SingleTickerProviderStateMixin {
   bool _isExpanded = false;
   late AnimationController _controller;
   late Animation<double> _iconTurns;
@@ -258,9 +277,13 @@ class _FaqAccordionState extends State<_FaqAccordion> with SingleTickerProviderS
   void initState() {
     super.initState();
     _controller = AnimationController(
-        duration: const Duration(milliseconds: 300), vsync: this);
-    _iconTurns = Tween<double>(begin: 0.0, end: 0.5)
-        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+    _iconTurns = Tween<double>(
+      begin: 0.0,
+      end: 0.5,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
     _heightFactor = _controller.drive(CurveTween(curve: Curves.easeOutCubic));
   }
 
@@ -301,10 +324,14 @@ class _FaqAccordionState extends State<_FaqAccordion> with SingleTickerProviderS
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: widget.item.color.withOpacity(0.15),
+                      color: widget.item.color.withValues(alpha: 0.15),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(widget.item.icon, color: widget.item.color, size: 20),
+                    child: Icon(
+                      widget.item.icon,
+                      color: widget.item.color,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -326,7 +353,8 @@ class _FaqAccordionState extends State<_FaqAccordion> with SingleTickerProviderS
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: widget.isDark ? Colors.white : Colors.black87,
+                            color:
+                                widget.isDark ? Colors.white : Colors.black87,
                             height: 1.3,
                           ),
                         ),

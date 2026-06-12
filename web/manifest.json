@@ -1,11 +1,11 @@
 {
-    "name": "smartsantren",
-    "short_name": "smartsantren",
+    "name": "SmartSantren",
+    "short_name": "SmartSantren",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F0FDF4",
+    "theme_color": "#006C3B",
+    "description": "Dashboard akademik pesantren modern.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

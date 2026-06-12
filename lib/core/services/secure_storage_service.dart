@@ -11,6 +11,7 @@ class SecureStorageService {
 
   /// Key definitions
   static const String _keyAccessSettings = 'access_settings';
+  static const String _keyCurrentUser = 'current_user';
 
   /// Save Access Settings (JSON string)
   Future<void> saveAccessState(String json) async {
@@ -20,6 +21,16 @@ class SecureStorageService {
   /// Get Access Settings
   Future<String?> getAccessState() async {
     return await _storage.read(key: _keyAccessSettings);
+  }
+
+  /// Save the serialized authenticated user.
+  Future<void> saveCurrentUserJson(String json) async {
+    await _storage.write(key: _keyCurrentUser, value: json);
+  }
+
+  /// Get the serialized authenticated user.
+  Future<String?> getCurrentUserJson() async {
+    return await _storage.read(key: _keyCurrentUser);
   }
 
   /// Save JWT Token

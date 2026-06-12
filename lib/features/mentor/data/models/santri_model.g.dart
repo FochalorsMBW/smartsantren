@@ -48,21 +48,31 @@ Map<String, dynamic> _$TadarusLogToJson(TadarusLog instance) =>
 
 SholatRecord _$SholatRecordFromJson(Map<String, dynamic> json) => SholatRecord(
   date: DateTime.parse(json['date'] as String),
+  trackingType: json['trackingType'] as String? ?? 'wajib',
   isSubuh: json['isSubuh'] as bool? ?? false,
   isDzuhur: json['isDzuhur'] as bool? ?? false,
   isAshar: json['isAshar'] as bool? ?? false,
   isMaghrib: json['isMaghrib'] as bool? ?? false,
   isIsya: json['isIsya'] as bool? ?? false,
+  isDhuha: json['isDhuha'] as bool? ?? false,
+  isTahajjud: json['isTahajjud'] as bool? ?? false,
+  isWitir: json['isWitir'] as bool? ?? false,
+  isRawatib: json['isRawatib'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$SholatRecordToJson(SholatRecord instance) =>
     <String, dynamic>{
       'date': instance.date.toIso8601String(),
+      'trackingType': instance.trackingType,
       'isSubuh': instance.isSubuh,
       'isDzuhur': instance.isDzuhur,
       'isAshar': instance.isAshar,
       'isMaghrib': instance.isMaghrib,
       'isIsya': instance.isIsya,
+      'isDhuha': instance.isDhuha,
+      'isTahajjud': instance.isTahajjud,
+      'isWitir': instance.isWitir,
+      'isRawatib': instance.isRawatib,
     };
 
 SurahProgress _$SurahProgressFromJson(Map<String, dynamic> json) =>

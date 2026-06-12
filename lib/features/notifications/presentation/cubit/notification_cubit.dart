@@ -1,53 +1,78 @@
+import 'dart:convert';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'notification_state.dart';
 
 /// Cubit for managing in-app notifications.
-/// Loads mock data on construction and provides markAllRead + markRead.
+/// Stores local activity inbox items and provides markAllRead + markRead.
 class NotificationCubit extends Cubit<NotificationState> {
   NotificationCubit() : super(NotificationInitial());
 
-  void loadNotifications() {
-    final now = DateTime.now();
-    final mockItems = [
-      NotificationItem(
-        id: '1',
-        title: 'Setoran Selesai Dinilai',
-        body: 'Ustadz Fulan telah menilai B pada setoran Juz 30.',
-        timestamp: now.subtract(const Duration(hours: 1)),
-      ),
-      NotificationItem(
-        id: '2',
-        title: 'Pengingat Target Global',
-        body: 'Admin telah memperbarui target hafalan global minggu ini.',
-        timestamp: now.subtract(const Duration(hours: 3)),
-      ),
-      NotificationItem(
-        id: '3',
-        title: 'Setoran Selesai Dinilai',
-        body: 'Ustadz Ahmad telah menilai A pada setoran Al-Mulk.',
-        timestamp: now.subtract(const Duration(hours: 5)),
-        isRead: true,
-      ),
-      NotificationItem(
-        id: '4',
-        title: 'Pengingat Target Global',
-        body: 'Batas akhir target hafalan bulan ini tinggal 3 hari.',
-        timestamp: now.subtract(const Duration(hours: 7)),
-        isRead: true,
-      ),
-    ];
-    emit(NotificationLoaded(mockItems));
+  static const _storageKey = 'activity_notifications_v1';
+  static const int maxStoredItems = 100;
+
+  Future<void> loadNotifications() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = prefs.getString(_storageKey);
+      if (encoded == null || encoded.isEmpty) {
+        emit(const NotificationLoaded([]));
+        return;
+      }
+
+      final decoded = jsonDecode(encoded);
+      if (decoded is! List) {
+        emit(const NotificationLoaded([]));
+        return;
+      }
+
+      final items =
+          decoded
+              .whereType<Map<String, dynamic>>()
+              .map(NotificationItem.fromJson)
+              .where((item) => item.id.isNotEmpty)
+              .toList()
+            ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+      emit(NotificationLoaded(items.take(maxStoredItems).toList()));
+    } catch (_) {
+      emit(const NotificationLoaded([]));
+    }
   }
 
-  void markAllRead() {
+  Future<void> addNotification({
+    String type = 'system',
+    required String title,
+    required String body,
+  }) async {
+    final current = state;
+    if (current is! NotificationLoaded) {
+      await loadNotifications();
+    }
+    final loaded = state;
+    final items =
+        loaded is NotificationLoaded ? loaded.items : <NotificationItem>[];
+    final newItem = NotificationItem(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      type: NotificationItem.normalizeType(type),
+      title: title.trim(),
+      body: body.trim(),
+      timestamp: DateTime.now(),
+    );
+    await _emitAndPersist([newItem, ...items]);
+  }
+
+  Future<void> markAllRead() async {
     final current = state;
     if (current is! NotificationLoaded) return;
 
     final updated = current.items.map((n) => n.copyWith(isRead: true)).toList();
-    emit(NotificationLoaded(updated));
+    await _emitAndPersist(updated);
   }
 
-  void markRead(String id) {
+  Future<void> markRead(String id) async {
     final current = state;
     if (current is! NotificationLoaded) return;
 
@@ -55,6 +80,18 @@ class NotificationCubit extends Cubit<NotificationState> {
         current.items
             .map((n) => n.id == id ? n.copyWith(isRead: true) : n)
             .toList();
-    emit(NotificationLoaded(updated));
+    await _emitAndPersist(updated);
+  }
+
+  Future<void> _emitAndPersist(List<NotificationItem> items) async {
+    final sorted =
+        ([...items]..sort(
+          (a, b) => b.timestamp.compareTo(a.timestamp),
+        )).take(maxStoredItems).toList();
+    emit(NotificationLoaded(sorted));
+
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(sorted.map((item) => item.toJson()).toList());
+    await prefs.setString(_storageKey, encoded);
   }
 }

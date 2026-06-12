@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+Future<T?> pushSolariumPage<T>(BuildContext context, Widget page) {
+  return Navigator.of(context).push<T>(SolariumPageRoute<T>(page: page));
+}
+
 class SolariumPageRoute<T> extends PageRouteBuilder<T> {
   final Widget page;
 
@@ -22,7 +26,7 @@ class SolariumPageRoute<T> extends PageRouteBuilder<T> {
             child: SlideTransition(position: offsetAnimation, child: child),
           );
         },
-        transitionDuration: const Duration(milliseconds: 600),
-        reverseTransitionDuration: const Duration(milliseconds: 500),
+        transitionDuration: const Duration(milliseconds: 280),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
       );
 }

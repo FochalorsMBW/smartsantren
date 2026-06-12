@@ -33,11 +33,13 @@ class SettingsCubit extends Cubit<SettingsState> {
   static const _keyLanguage = 'settings_language';
 
   SettingsCubit()
-      : super(const SettingsState(
+    : super(
+        const SettingsState(
           fontSize: 14.0,
           notificationsEnabled: true,
           language: 'Bahasa Indonesia',
-        ));
+        ),
+      );
 
   /// Load settings from shared_preferences
   Future<void> loadSettings() async {
@@ -46,11 +48,13 @@ class SettingsCubit extends Cubit<SettingsState> {
     final notificationsEnabled = prefs.getBool(_keyNotifications) ?? true;
     final language = prefs.getString(_keyLanguage) ?? 'Bahasa Indonesia';
 
-    emit(SettingsState(
-      fontSize: fontSize,
-      notificationsEnabled: notificationsEnabled,
-      language: language,
-    ));
+    emit(
+      SettingsState(
+        fontSize: fontSize,
+        notificationsEnabled: notificationsEnabled,
+        language: language,
+      ),
+    );
   }
 
   /// Change global font size
@@ -60,7 +64,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     emit(state.copyWith(fontSize: size));
   }
 
-  /// Toggle push notifications
+  /// Toggle in-app activity notifications.
   Future<void> toggleNotifications(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyNotifications, enabled);

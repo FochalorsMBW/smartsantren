@@ -3,11 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:smartsantren/core/theme/app_colors.dart';
+import 'package:smartsantren/features/mentor/domain/entities/santri_personalia_form_data.dart';
 import 'surah_picker_sheet.dart';
 import '../../../auth/data/models/user_model.dart';
+import '../../../notifications/presentation/cubit/notification_cubit.dart';
 import '../cubit/admin_cubit.dart';
 import '../../../../core/widgets/solarium_card.dart';
+import '../../../../core/widgets/solarium_date_picker.dart';
 import '../../../../core/widgets/solarium_toast.dart';
+import 'west_sumatra_regions.dart';
 
 class AddUserFormDialog extends StatefulWidget {
   final UserRole initialRole;
@@ -24,39 +29,35 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
   final _emailController = TextEditingController();
   final _targetController = TextEditingController(text: '');
 
-  // New Mentor Controllers
-  final _nipController = TextEditingController();
-  final _pobController = TextEditingController();
-  final _dobController = TextEditingController();
+  // Mentor Controllers
   final _whatsappController = TextEditingController();
-  final _addressController = TextEditingController();
+  final _mentorAddressDetailController = TextEditingController();
   final _expertiseController = TextEditingController();
-  final _educationController = TextEditingController();
-  final _certificationController = TextEditingController();
-  final _positionController = TextEditingController();
-  final _quotaController = TextEditingController(text: '10');
 
-  // New Santri Controllers
-  final _santriNikController = TextEditingController();
+  // Santri Controllers
   final _santriPobController = TextEditingController();
   final _santriDobController = TextEditingController();
-  final _santriAddressController = TextEditingController();
+  final _santriAddressDetailController = TextEditingController();
   final _santriHpController = TextEditingController();
   final _santriWaliController = TextEditingController();
   final _santriTahunMasukController = TextEditingController(
     text: DateTime.now().year.toString(),
   );
 
-  late UserRole _selectedRole;
+  late final UserRole _role;
   String _selectedGender = 'Laki-laki';
-  String _residency = 'Mukim';
-  String _employmentType = 'Mentor'; // New Selection: Mentor or Ustadz
-  String _employmentStatus = 'Tetap'; // 'Tetap', 'Honorer', 'Relawan'
+  String? _selectedMentorRegency;
+  String? _selectedMentorDistrict;
+  String? _selectedSantriRegency;
+  String? _selectedSantriDistrict;
 
   @override
   void initState() {
     super.initState();
-    _selectedRole = widget.initialRole;
+    _role =
+        widget.initialRole == UserRole.mentor
+            ? UserRole.mentor
+            : UserRole.santri;
   }
 
   @override
@@ -64,115 +65,233 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
     _nameController.dispose();
     _emailController.dispose();
     _targetController.dispose();
-    _nipController.dispose();
-    _pobController.dispose();
-    _dobController.dispose();
     _whatsappController.dispose();
-    _addressController.dispose();
+    _mentorAddressDetailController.dispose();
     _expertiseController.dispose();
-    _educationController.dispose();
-    _certificationController.dispose();
-    _positionController.dispose();
-    _quotaController.dispose();
-    _santriNikController.dispose();
     _santriPobController.dispose();
     _santriDobController.dispose();
-    _santriAddressController.dispose();
+    _santriAddressDetailController.dispose();
     _santriHpController.dispose();
     _santriWaliController.dispose();
     _santriTahunMasukController.dispose();
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_formKey.currentState?.validate() ?? false) {
-      final emailVal = _emailController.text.trim();
-
-      Map<String, String> personalia = {};
-      if (_selectedRole == UserRole.mentor) {
-        personalia = {
-          'gender': _selectedGender == 'Laki-laki' ? 'L' : 'P',
-          'nip': _nipController.text.trim(),
-          'pob': _pobController.text.trim(),
-          'dob': _dobController.text.trim(),
-          'whatsapp': _whatsappController.text.trim(),
-          'address': _addressController.text.trim(),
-          'residency': _residency,
-          'status_kepegawaian': _employmentType, // Mentor / Ustadz
-          'expertise': _expertiseController.text.trim(),
-          'education': _educationController.text.trim(),
-          'certification': _certificationController.text.trim(),
-          'employment_status': _employmentStatus, // Tetap / Honorer / Relawan
-          'position': _positionController.text.trim(),
-          'quota': _quotaController.text.trim(),
-        };
-      } else if (_selectedRole == UserRole.santri) {
-        personalia = {
-          'pob': _santriPobController.text.trim(),
-          'dob': _santriDobController.text.trim(),
-          'alamat': _santriAddressController.text.trim(),
-          'hp': _santriHpController.text.trim(),
-          'wali': _santriWaliController.text.trim(),
-          'tahunMasuk': _santriTahunMasukController.text.trim(),
-          'gender': _selectedGender == 'Laki-laki' ? 'L' : 'P',
-        };
+      if (_role == UserRole.mentor) {
+        await _submitMentor();
+      } else {
+        await _submitSantri();
       }
-
-      final newUser = UserModel(
-        id: context.read<AdminCubit>().repository.generateNextId(_selectedRole),
-        name: _selectedRole == UserRole.mentor
-            ? '${_selectedGender == 'Laki-laki' ? 'Ust. ' : 'Usth. '}${_nameController.text.trim()}'
-            : _nameController.text.trim(),
-        email: _selectedRole == UserRole.santri
-            ? null
-            : (emailVal.isEmpty ? null : emailVal),
-        role: _selectedRole,
-        personalia: personalia,
-      );
-
-      final initialTarget = _selectedRole == UserRole.santri
-          ? _targetController.text.trim()
-          : null;
-
-      context.read<AdminCubit>().addUser(newUser, initialTarget: initialTarget);
-
-      HapticFeedback.mediumImpact();
-      SolariumToast.showSuccess(
-        context,
-        '${newUser.name} berhasil didaftarkan',
-      );
-      Navigator.of(context).pop();
     }
+  }
+
+  Future<void> _submitSantri() async {
+    final target = _targetController.text.trim();
+    final formData = SantriPersonaliaFormData(
+      gender: _selectedGender,
+      target: target,
+      placeOfBirth: _santriPobController.text,
+      dateOfBirth: _santriDobController.text,
+      phone: _santriHpController.text,
+      regency: _selectedSantriRegency,
+      district: _selectedSantriDistrict,
+      addressDetail: _santriAddressDetailController.text,
+      guardianName: _santriWaliController.text,
+      entryYear: _normalizedEntryYear(),
+    );
+
+    final newUser = UserModel(
+      id: context.read<AdminCubit>().repository.generateNextId(UserRole.santri),
+      name: _nameController.text.trim(),
+      email: null,
+      role: UserRole.santri,
+      personalia: formData.toPersonalia(),
+    );
+
+    await _finishSubmit(newUser, initialTarget: target);
+  }
+
+  Future<void> _submitMentor() async {
+    final addressDetail = _mentorAddressDetailController.text.trim();
+    final addressParts = [
+      addressDetail,
+      _selectedMentorDistrict,
+      _selectedMentorRegency,
+      westSumatraProvinceName,
+    ].whereType<String>().where((part) => part.trim().isNotEmpty);
+
+    final newUser = UserModel(
+      id: context.read<AdminCubit>().repository.generateNextId(UserRole.mentor),
+      name: _nameController.text.trim(),
+      email: _emailController.text.trim().toLowerCase(),
+      role: UserRole.mentor,
+      personalia: {
+        'gender': _selectedGender == 'Laki-laki' ? 'L' : 'P',
+        'whatsapp': _normalizedPhone(_whatsappController.text),
+        'phone': _normalizedPhone(_whatsappController.text),
+        'province': westSumatraProvinceName,
+        'regency': _selectedMentorRegency ?? '',
+        'district': _selectedMentorDistrict ?? '',
+        'address_detail': addressDetail,
+        'address': addressParts.join(', '),
+        'expertise': _expertiseController.text.trim(),
+      },
+    );
+
+    await _finishSubmit(newUser);
+  }
+
+  String _normalizedEntryYear() {
+    final currentYear = DateTime.now().year;
+    final parsed = int.tryParse(_santriTahunMasukController.text.trim());
+    final normalized = (parsed ?? currentYear).clamp(1900, currentYear);
+    _santriTahunMasukController.text = normalized.toString();
+    return normalized.toString();
+  }
+
+  void _adjustEntryYear(int delta) {
+    final currentYear = DateTime.now().year;
+    final current =
+        int.tryParse(_santriTahunMasukController.text.trim()) ?? currentYear;
+    final next = (current + delta).clamp(1900, currentYear);
+    setState(() => _santriTahunMasukController.text = next.toString());
+  }
+
+  Future<void> _finishSubmit(UserModel newUser, {String? initialTarget}) async {
+    final success = await context.read<AdminCubit>().addUser(
+      newUser,
+      initialTarget: initialTarget,
+    );
+    if (!mounted) return;
+
+    if (!success) {
+      SolariumToast.showError(
+        context,
+        'Data belum bisa disimpan. Periksa isian yang duplikat atau tidak valid.',
+      );
+      return;
+    }
+
+    context.read<NotificationCubit>().addNotification(
+      type: 'registration',
+      title:
+          newUser.role == UserRole.mentor
+              ? 'Mentor Baru Terdaftar'
+              : 'Santri Baru Terdaftar',
+      body:
+          newUser.role == UserRole.mentor
+              ? '${newUser.name} telah berhasil terdaftar sebagai mentor.'
+              : '${newUser.name} telah berhasil ditambahkan sebagai data santri.',
+    );
+    HapticFeedback.mediumImpact();
+    SolariumToast.showSuccess(context, '${newUser.name} berhasil didaftarkan');
+    Navigator.of(context).pop();
+  }
+
+  String? _validateName(String? value) {
+    final name = value?.trim() ?? '';
+    if (name.isEmpty) return 'Nama wajib diisi';
+    if (name.length < 3) return 'Nama minimal 3 karakter';
+
+    final normalized = name.toLowerCase();
+    final repository = context.read<AdminCubit>().repository;
+    final duplicate =
+        _role == UserRole.santri
+            ? repository.santris.any(
+              (santri) => santri.name.trim().toLowerCase() == normalized,
+            )
+            : repository.users.any(
+              (user) =>
+                  user.role == UserRole.mentor &&
+                  user.name.trim().toLowerCase() == normalized,
+            );
+    if (duplicate) {
+      return _role == UserRole.santri
+          ? 'Nama santri sudah terdaftar'
+          : 'Nama mentor sudah terdaftar';
+    }
+    return null;
+  }
+
+  String? _validateMentorEmail(String? value) {
+    final email = value?.trim().toLowerCase() ?? '';
+    if (email.isEmpty) return 'Email wajib diisi';
+    final valid = RegExp(
+      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+      caseSensitive: false,
+    ).hasMatch(email);
+    if (!valid) return 'Format email salah';
+
+    final duplicate = context.read<AdminCubit>().repository.users.any(
+      (user) => user.email?.trim().toLowerCase() == email,
+    );
+    if (duplicate) return 'Email sudah digunakan';
+    return null;
+  }
+
+  String? _validatePhone(
+    String? value, {
+    required bool required,
+    required String label,
+  }) {
+    final normalized = _normalizedPhone(value ?? '');
+    if (normalized.isEmpty) return required ? '$label wajib diisi' : null;
+    if (normalized.length < 10 || normalized.length > 15) {
+      return '$label tidak valid';
+    }
+    if (_phoneExists(normalized)) return '$label sudah digunakan';
+    return null;
+  }
+
+  bool _phoneExists(String normalizedPhone) {
+    final repository = context.read<AdminCubit>().repository;
+    bool matches(String? value) =>
+        _normalizedPhone(value ?? '') == normalizedPhone;
+
+    for (final user in repository.users) {
+      if (matches(user.personalia['phone']) ||
+          matches(user.personalia['hp']) ||
+          matches(user.personalia['whatsapp'])) {
+        return true;
+      }
+    }
+    for (final santri in repository.santris) {
+      if (matches(santri.personalia['phone']) ||
+          matches(santri.personalia['hp']) ||
+          matches(santri.personalia['whatsapp'])) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _normalizedPhone(String value) {
+    var raw = value.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (raw.startsWith('+')) raw = raw.substring(1);
+    if (raw.startsWith('0')) {
+      raw = '62${raw.substring(1)}';
+    } else if (raw.startsWith('8')) {
+      raw = '62$raw';
+    }
+    return raw.isEmpty ? '' : '+$raw';
   }
 
   Future<void> _selectDate(
     BuildContext context,
     TextEditingController controller,
   ) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
+    final DateTime? picked = await SolariumDatePicker.show(
+      context,
       initialDate: DateTime.now().subtract(const Duration(days: 365 * 10)),
       firstDate: DateTime(1900),
       lastDate: DateTime.now(),
-      builder: (context, child) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF1B5E20),
-              primary: const Color(0xFF1B5E20),
-              onPrimary: Colors.white,
-              surface: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              onSurface: isDark ? Colors.white : Colors.black,
-            ),
-          ),
-          child: child!,
-        );
-      },
+      initialText: controller.text,
     );
     if (picked != null) {
       setState(() {
-        controller.text = "${picked.day}/${picked.month}/${picked.year}";
+        controller.text = SolariumDatePicker.format(picked);
       });
     }
   }
@@ -185,6 +304,17 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
     String? hintText,
     String? prefixText,
   }) {
+    final labelColor =
+        isDark
+            ? Colors.white.withValues(alpha: 0.76)
+            : Colors.black.withValues(alpha: 0.62);
+    final hintColor =
+        isDark
+            ? Colors.white.withValues(alpha: 0.42)
+            : Colors.black.withValues(alpha: 0.36);
+    final fieldFillColor = AppColors.surfaceControl(isDark);
+    final fieldBorderColor = AppColors.border(isDark);
+
     return InputDecoration(
       labelText: labelText,
       hintText: hintText,
@@ -195,29 +325,37 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
         fontSize: 14,
       ),
       hintStyle: GoogleFonts.plusJakartaSans(
-        color: isDark ? Colors.white24 : Colors.black26,
+        color: hintColor,
         fontSize: 13,
+        fontWeight: FontWeight.w600,
       ),
-      prefixIcon: Icon(prefixIcon, color: accentColor, size: 20),
+      prefixIcon: Icon(
+        prefixIcon,
+        color:
+            isDark
+                ? accentColor.withValues(alpha: 0.92)
+                : accentColor.withValues(alpha: 0.88),
+        size: 20,
+      ),
       labelStyle: GoogleFonts.plusJakartaSans(
-        color: isDark ? Colors.white70 : Colors.black54,
+        color: labelColor,
         fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+      floatingLabelStyle: GoogleFonts.plusJakartaSans(
+        color: labelColor,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
       ),
       filled: true,
-      fillColor: isDark
-          ? Colors.white.withValues(alpha: 0.05)
-          : Colors.white.withValues(alpha: 0.4),
+      fillColor: fieldFillColor,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: isDark ? Colors.white12 : Colors.white.withValues(alpha: 0.6),
-        ),
+        borderSide: BorderSide(color: fieldBorderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: isDark ? Colors.white10 : Colors.white.withValues(alpha: 0.3),
-        ),
+        borderSide: BorderSide(color: fieldBorderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -256,23 +394,172 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
     );
   }
 
+  Widget _buildBirthFields({
+    required TextEditingController placeController,
+    required TextEditingController dateController,
+    required bool isDark,
+    required Color accentColor,
+    required bool isCompact,
+  }) {
+    final fieldTextStyle = GoogleFonts.plusJakartaSans(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color:
+          isDark
+              ? Colors.white.withValues(alpha: 0.86)
+              : Colors.black.withValues(alpha: 0.78),
+    );
+    final placeField = TextFormField(
+      controller: placeController,
+      style: fieldTextStyle,
+      decoration: _buildInputDecoration(
+        labelText: 'Tempat Lahir',
+        prefixIcon: Icons.location_on_outlined,
+        isDark: isDark,
+        accentColor: accentColor,
+      ),
+      validator:
+          (val) =>
+              val == null || val.trim().isEmpty
+                  ? 'Tempat lahir wajib diisi'
+                  : null,
+    );
+
+    final dateField = TextFormField(
+      controller: dateController,
+      readOnly: true,
+      onTap: () => _selectDate(context, dateController),
+      style: fieldTextStyle,
+      decoration: _buildInputDecoration(
+        labelText: isCompact ? 'Tanggal Lahir' : 'Tgl Lahir',
+        prefixIcon: Icons.calendar_today_outlined,
+        isDark: isDark,
+        accentColor: accentColor,
+        hintText: 'Pilih Tanggal',
+      ),
+      validator:
+          (val) =>
+              val == null || val.trim().isEmpty
+                  ? 'Tanggal lahir wajib dipilih'
+                  : null,
+    );
+
+    if (isCompact) {
+      return Column(
+        children: [placeField, const SizedBox(height: 16), dateField],
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(flex: 3, child: placeField),
+        const SizedBox(width: 12),
+        Expanded(flex: 2, child: dateField),
+      ],
+    );
+  }
+
+  Widget _buildSubmitButton({
+    required Color accentColor,
+    required bool isCompact,
+  }) {
+    final onAccentColor =
+        ThemeData.estimateBrightnessForColor(accentColor) == Brightness.dark
+            ? Colors.white
+            : Colors.black;
+
+    return SizedBox(
+      width: double.infinity,
+      height: isCompact ? 52 : 56,
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: accentColor,
+          foregroundColor: onAccentColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(isCompact ? 18 : 20),
+          ),
+          elevation: 8,
+          shadowColor: accentColor.withValues(alpha: 0.3),
+        ),
+        onPressed: () => _submit(),
+        icon: const Icon(Icons.how_to_reg_rounded, size: 22),
+        label: Text(
+          'Konfirmasi & Daftarkan',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w800,
+            fontSize: isCompact ? 14 : 16,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final mediaQuery = MediaQuery.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final deepGreen = const Color(0xFF1B5E20);
-    final accentColor = isDark ? Colors.greenAccent : deepGreen;
+    final isCompact = mediaQuery.size.width < 600;
+    final accentColor = theme.colorScheme.primary;
+    final secondaryTextColor =
+        isDark
+            ? Colors.white.withValues(alpha: 0.64)
+            : Colors.black.withValues(alpha: 0.56);
+    final formLabelTextColor =
+        isDark
+            ? Colors.white.withValues(alpha: 0.76)
+            : Colors.black.withValues(alpha: 0.62);
+    final controlBorderColor =
+        isDark
+            ? Colors.white.withValues(alpha: 0.13)
+            : Colors.black.withValues(alpha: 0.08);
+    final fieldTextStyle = GoogleFonts.plusJakartaSans(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color:
+          isDark
+              ? Colors.white.withValues(alpha: 0.86)
+              : Colors.black.withValues(alpha: 0.78),
+    );
+    final mentorDistrictOptions = westSumatraDistrictsFor(
+      _selectedMentorRegency,
+    );
+    final santriDistrictOptions = westSumatraDistrictsFor(
+      _selectedSantriRegency,
+    );
+    final availableHeight =
+        mediaQuery.size.height -
+        mediaQuery.padding.top -
+        mediaQuery.padding.bottom -
+        mediaQuery.viewInsets.bottom;
+    final maxDialogHeight =
+        isCompact
+            ? (availableHeight - 24).clamp(360.0, mediaQuery.size.height * 0.92)
+            : mediaQuery.size.height * 0.85;
+    final dialogPadding =
+        isCompact
+            ? const EdgeInsets.fromLTRB(20, 22, 20, 18)
+            : const EdgeInsets.all(32);
 
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 40,
+        vertical: isCompact ? 12 : 40,
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 600,
-          maxHeight: MediaQuery.of(context).size.height * 0.85,
+          maxHeight: maxDialogHeight.toDouble(),
         ),
         child: SolariumCard(
-          padding: const EdgeInsets.all(32),
+          padding: dialogPadding,
+          enableBlur: true,
+          blurSigma: 18,
+          glassVariant: SolariumGlassVariant.modal,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -284,7 +571,9 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Pendaftaran Akun Baru',
+                          _role == UserRole.mentor
+                              ? 'Pendaftaran Mentor Baru'
+                              : 'Pendaftaran Santri Baru',
                           style: GoogleFonts.plusJakartaSans(
                             color: accentColor,
                             fontWeight: FontWeight.w800,
@@ -293,90 +582,60 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                           ),
                         ),
                         Text(
-                          'Silakan lengkapi data kredensial berikut.',
+                          _role == UserRole.mentor
+                              ? 'Lengkapi data inti mentor berikut.'
+                              : 'Lengkapi data inti santri berikut.',
                           style: GoogleFonts.plusJakartaSans(
-                            color: isDark ? Colors.white38 : Colors.black38,
+                            color: secondaryTextColor,
                             fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, size: 20),
+                    icon: Icon(
+                      Icons.close,
+                      size: 20,
+                      color:
+                          isDark
+                              ? Colors.white.withValues(alpha: 0.72)
+                              : Colors.black.withValues(alpha: 0.58),
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: isCompact ? 18 : 24),
               Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.only(bottom: isCompact ? 18 : 12),
                   child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (_selectedRole != UserRole.santri) ...[
-                          TextFormField(
-                            controller: _nameController,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            decoration: _buildInputDecoration(
-                              labelText: _selectedRole == UserRole.santri
-                                  ? 'Nama Lengkap'
-                                  : 'Nama Lengkap & Gelar',
-                              hintText: _selectedRole == UserRole.santri
-                                  ? 'Ahmad Syafiq'
-                                  : 'Ahmad Syafiq, S.Pd.I.',
-                              prefixIcon: Icons.person_outline,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                              prefixText: _selectedRole == UserRole.mentor
-                                  ? (_selectedGender == 'Laki-laki'
-                                      ? 'Ust. '
-                                      : 'Usth. ')
-                                  : null,
-                            ),
-                            validator: (val) => val == null || val.isEmpty
-                                ? 'Nama wajib diisi'
-                                : null,
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-
-                        DropdownButtonFormField<UserRole>(
-                          value: _selectedRole,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 14,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                          dropdownColor:
-                              isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                        TextFormField(
+                          controller: _nameController,
+                          style: fieldTextStyle,
                           decoration: _buildInputDecoration(
-                            labelText: 'Tipe Akses / Peran',
-                            prefixIcon: Icons.badge_outlined,
+                            labelText:
+                                _role == UserRole.mentor
+                                    ? 'Nama Lengkap Mentor'
+                                    : 'Nama Lengkap Santri',
+                            hintText:
+                                _role == UserRole.mentor
+                                    ? 'Nama lengkap mentor'
+                                    : 'Nama lengkap santri',
+                            prefixIcon: Icons.person_outline,
                             isDark: isDark,
                             accentColor: accentColor,
                           ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: UserRole.santri,
-                              child: Text('Santri'),
-                            ),
-                            DropdownMenuItem(
-                              value: UserRole.mentor,
-                              child: Text('Mentor (Ustadz)'),
-                            ),
-                            DropdownMenuItem(
-                              value: UserRole.admin,
-                              child: Text('Administrator'),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() => _selectedRole = val);
-                            }
-                          },
+                          validator: _validateName,
                         ),
                         const SizedBox(height: 16),
 
@@ -385,7 +644,8 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                           'Jenis Kelamin',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
-                            color: isDark ? Colors.white60 : Colors.black54,
+                            fontWeight: FontWeight.w600,
+                            color: formLabelTextColor,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -395,78 +655,78 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                             segments: const [
                               ButtonSegment(
                                 value: 'Laki-laki',
-                                label: Text('Laki-laki'),
-                                icon: Icon(Icons.person, size: 16),
+                                label: Text(
+                                  'Laki-laki',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               ButtonSegment(
                                 value: 'Perempuan',
-                                label: Text('Perempuan'),
-                                icon: Icon(Icons.person_3, size: 16),
+                                label: Text(
+                                  'Perempuan',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                             selected: {_selectedGender},
-                            onSelectionChanged: (val) =>
-                                setState(() => _selectedGender = val.first),
+                            onSelectionChanged:
+                                (val) =>
+                                    setState(() => _selectedGender = val.first),
                             style: SegmentedButton.styleFrom(
                               selectedBackgroundColor: accentColor.withValues(
                                 alpha: 0.1,
                               ),
                               selectedForegroundColor: accentColor,
+                              foregroundColor: formLabelTextColor,
+                              iconColor: formLabelTextColor,
                               textStyle: GoogleFonts.plusJakartaSans(
-                                fontSize: 13,
+                                fontSize: isCompact ? 12 : 13,
                                 fontWeight: FontWeight.w600,
                               ),
-                              side: BorderSide(
-                                color: isDark ? Colors.white12 : Colors.black12,
-                              ),
+                              side: BorderSide(color: controlBorderColor),
                             ),
                           ),
                         ),
                         const SizedBox(height: 16),
 
-                        if (_selectedRole != UserRole.santri) ...[
+                        if (_role == UserRole.mentor) ...[
                           TextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                            style: fieldTextStyle,
                             decoration: _buildInputDecoration(
                               labelText: 'Alamat Email',
                               prefixIcon: Icons.email_outlined,
                               isDark: isDark,
                               accentColor: accentColor,
                             ),
-                            validator: (val) {
-                              if (val == null || val.isEmpty) {
-                                return 'Email wajib diisi';
-                              }
-                              if (!val.contains('@')) {
-                                return 'Format email salah';
-                              }
-                              return null;
-                            },
+                            validator: _validateMentorEmail,
                           ),
                         ],
 
-                        if (_selectedRole == UserRole.santri) ...[
+                        if (_role == UserRole.santri) ...[
                           TextFormField(
                             controller: _targetController,
                             readOnly: true,
                             onTap: () {
                               AppPopup.sheet(
                                 context,
-                                builder: (ctx) => SurahPickerSheet(
-                                  initialValue: _targetController.text,
-                                  onSelected: (val) {
-                                    setState(
-                                      () => _targetController.text = val,
-                                    );
-                                  },
-                                  accentColor: accentColor,
-                                  isDark: isDark,
-                                ),
+                                builder:
+                                    (ctx) => SurahPickerSheet(
+                                      initialValue: _targetController.text,
+                                      onSelected: (val) {
+                                        setState(
+                                          () => _targetController.text = val,
+                                        );
+                                      },
+                                      accentColor: accentColor,
+                                      isDark: isDark,
+                                    ),
                               );
                             },
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                            style: fieldTextStyle,
                             decoration: _buildInputDecoration(
                               labelText: 'Target Hafalan Awal',
                               prefixIcon: Icons.flag_outlined,
@@ -480,63 +740,19 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                                 size: 20,
                               ),
                             ),
+                            validator:
+                                (val) =>
+                                    val == null || val.trim().isEmpty
+                                        ? 'Target hafalan wajib dipilih'
+                                        : null,
                           ),
-                          _buildSectionHeader('1. Data Utama', accentColor),
-                          TextFormField(
-                            controller: _nameController,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            decoration: _buildInputDecoration(
-                              labelText: 'Nama Lengkap Santri',
-                              prefixIcon: Icons.person_outline,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                              hintText: 'Ahmad Syafiq',
-                            ),
-                            validator: (val) => val == null || val.isEmpty
-                                ? 'Nama wajib diisi'
-                                : null,
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: TextFormField(
-                                  controller: _santriPobController,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                  ),
-                                  decoration: _buildInputDecoration(
-                                    labelText: 'Tempat Lahir',
-                                    prefixIcon: Icons.location_on_outlined,
-                                    isDark: isDark,
-                                    accentColor: accentColor,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                flex: 2,
-                                child: TextFormField(
-                                  controller: _santriDobController,
-                                  readOnly: true,
-                                  onTap: () => _selectDate(
-                                    context,
-                                    _santriDobController,
-                                  ),
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                  ),
-                                  decoration: _buildInputDecoration(
-                                    labelText: 'Tgl Lahir',
-                                    prefixIcon: Icons.calendar_today_outlined,
-                                    isDark: isDark,
-                                    accentColor: accentColor,
-                                    hintText: 'Pilih Tanggal',
-                                  ),
-                                ),
-                              ),
-                            ],
+                          _buildSectionHeader('1. Data Pribadi', accentColor),
+                          _buildBirthFields(
+                            placeController: _santriPobController,
+                            dateController: _santriDobController,
+                            isDark: isDark,
+                            accentColor: accentColor,
+                            isCompact: isCompact,
                           ),
                           _buildSectionHeader(
                             '2. Kontak & Keluarga',
@@ -545,7 +761,7 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                           TextFormField(
                             controller: _santriHpController,
                             keyboardType: TextInputType.phone,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                            style: fieldTextStyle,
                             decoration: _buildInputDecoration(
                               labelText: 'Nomor HP Aktif',
                               prefixIcon: Icons.phone_android_outlined,
@@ -554,23 +770,117 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               hintText: 'Contoh: +62 812xxxx',
                             ),
                             inputFormatters: const [PhoneAutoFormatter()],
+                            validator:
+                                (val) => _validatePhone(
+                                  val,
+                                  required: false,
+                                  label: 'Nomor HP',
+                                ),
+                          ),
+                          const SizedBox(height: 16),
+                          DropdownButtonFormField<String>(
+                            initialValue: _selectedSantriRegency,
+                            isExpanded: true,
+                            style: fieldTextStyle,
+                            dropdownColor:
+                                isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                            decoration: _buildInputDecoration(
+                              labelText: 'Kabupaten/Kota',
+                              prefixIcon: Icons.location_city_outlined,
+                              isDark: isDark,
+                              accentColor: accentColor,
+                            ),
+                            items:
+                                westSumatraRegions
+                                    .map(
+                                      (region) => DropdownMenuItem(
+                                        value: region.name,
+                                        child: Text(
+                                          region.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                            onChanged: (val) {
+                              setState(() {
+                                _selectedSantriRegency = val;
+                                _selectedSantriDistrict = null;
+                              });
+                            },
+                            validator:
+                                (val) =>
+                                    val == null || val.isEmpty
+                                        ? 'Kabupaten/kota wajib dipilih'
+                                        : null,
+                          ),
+                          const SizedBox(height: 16),
+                          DropdownButtonFormField<String>(
+                            initialValue:
+                                santriDistrictOptions.contains(
+                                      _selectedSantriDistrict,
+                                    )
+                                    ? _selectedSantriDistrict
+                                    : null,
+                            isExpanded: true,
+                            style: fieldTextStyle,
+                            dropdownColor:
+                                isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                            decoration: _buildInputDecoration(
+                              labelText: 'Kecamatan',
+                              prefixIcon: Icons.map_outlined,
+                              isDark: isDark,
+                              accentColor: accentColor,
+                              hintText:
+                                  _selectedSantriRegency == null
+                                      ? 'Pilih kabupaten/kota dulu'
+                                      : 'Pilih kecamatan',
+                            ),
+                            items:
+                                santriDistrictOptions
+                                    .map(
+                                      (district) => DropdownMenuItem(
+                                        value: district,
+                                        child: Text(
+                                          district,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                            onChanged:
+                                santriDistrictOptions.isEmpty
+                                    ? null
+                                    : (val) {
+                                      setState(() {
+                                        _selectedSantriDistrict = val;
+                                      });
+                                    },
+                            validator:
+                                (val) =>
+                                    val == null || val.isEmpty
+                                        ? 'Kecamatan wajib dipilih'
+                                        : null,
                           ),
                           const SizedBox(height: 16),
                           TextFormField(
-                            controller: _santriAddressController,
+                            controller: _santriAddressDetailController,
                             maxLines: 2,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                            style: fieldTextStyle,
                             decoration: _buildInputDecoration(
-                              labelText: 'Alamat Lengkap',
+                              labelText: 'Nagari/Kelurahan & Detail Alamat',
                               prefixIcon: Icons.home_outlined,
                               isDark: isDark,
                               accentColor: accentColor,
+                              hintText: 'Nagari, jorong, atau nama jalan',
                             ),
                           ),
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _santriWaliController,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                            style: fieldTextStyle,
                             decoration: _buildInputDecoration(
                               labelText: 'Nama Wali Santri',
                               prefixIcon: Icons.family_restroom_outlined,
@@ -585,7 +895,21 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                           TextFormField(
                             controller: _santriTahunMasukController,
                             keyboardType: TextInputType.number,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(4),
+                            ],
+                            style: fieldTextStyle,
+                            validator: (val) {
+                              final currentYear = DateTime.now().year;
+                              final year = int.tryParse((val ?? '').trim());
+                              if (year == null) return 'Tahun wajib diisi';
+                              if (year < 1900) return 'Tahun tidak valid';
+                              if (year > currentYear) {
+                                return 'Tahun masuk maksimal $currentYear';
+                              }
+                              return null;
+                            },
                             decoration: _buildInputDecoration(
                               labelText: 'Tahun Masuk',
                               prefixIcon: Icons.school_outlined,
@@ -597,16 +921,7 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   InkWell(
-                                    onTap: () {
-                                      int current = int.tryParse(
-                                            _santriTahunMasukController.text,
-                                          ) ??
-                                          DateTime.now().year;
-                                      setState(() {
-                                        _santriTahunMasukController.text =
-                                            (current + 1).toString();
-                                      });
-                                    },
+                                    onTap: () => _adjustEntryYear(1),
                                     child: Icon(
                                       Icons.keyboard_arrow_up,
                                       size: 18,
@@ -614,16 +929,7 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                                     ),
                                   ),
                                   InkWell(
-                                    onTap: () {
-                                      int current = int.tryParse(
-                                            _santriTahunMasukController.text,
-                                          ) ??
-                                          DateTime.now().year;
-                                      setState(() {
-                                        _santriTahunMasukController.text =
-                                            (current - 1).toString();
-                                      });
-                                    },
+                                    onTap: () => _adjustEntryYear(-1),
                                     child: Icon(
                                       Icons.keyboard_arrow_down,
                                       size: 18,
@@ -637,66 +943,15 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                         ],
 
                         // -- Mentor Specific Fields --
-                        if (_selectedRole == UserRole.mentor) ...[
-                          _buildSectionHeader('1. Data Pribadi', accentColor),
-                          TextFormField(
-                            controller: _nipController,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            decoration: _buildInputDecoration(
-                              labelText: 'NIP / ID Pegawai',
-                              prefixIcon: Icons.perm_identity_rounded,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: TextFormField(
-                                  controller: _pobController,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                  ),
-                                  decoration: _buildInputDecoration(
-                                    labelText: 'Tempat Lahir',
-                                    prefixIcon: Icons.location_on_outlined,
-                                    isDark: isDark,
-                                    accentColor: accentColor,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                flex: 2,
-                                child: TextFormField(
-                                  controller: _dobController,
-                                  readOnly: true,
-                                  onTap: () =>
-                                      _selectDate(context, _dobController),
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                  ),
-                                  decoration: _buildInputDecoration(
-                                    labelText: 'Tgl Lahir',
-                                    prefixIcon: Icons.calendar_today_outlined,
-                                    isDark: isDark,
-                                    accentColor: accentColor,
-                                    hintText: 'Pilih Tanggal',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                        if (_role == UserRole.mentor) ...[
                           _buildSectionHeader(
-                            '2. Kontak & Domisili',
+                            '1. Kontak & Wilayah',
                             accentColor,
                           ),
                           TextFormField(
                             controller: _whatsappController,
                             keyboardType: TextInputType.phone,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                            style: fieldTextStyle,
                             decoration: _buildInputDecoration(
                               labelText: 'Nomor WhatsApp',
                               prefixIcon: Icons.chat_outlined,
@@ -705,221 +960,149 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
                               hintText: 'Contoh: +62 812xxxx',
                             ),
                             inputFormatters: const [PhoneAutoFormatter()],
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _addressController,
-                            maxLines: 2,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            decoration: _buildInputDecoration(
-                              labelText: 'Alamat Lengkap',
-                              prefixIcon: Icons.home_outlined,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                            ),
+                            validator:
+                                (val) => _validatePhone(
+                                  val,
+                                  required: true,
+                                  label: 'WhatsApp',
+                                ),
                           ),
                           const SizedBox(height: 16),
                           DropdownButtonFormField<String>(
-                            value: _residency,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              color: isDark ? Colors.white : Colors.black,
-                            ),
+                            initialValue: _selectedMentorRegency,
+                            isExpanded: true,
+                            style: fieldTextStyle,
                             dropdownColor:
                                 isDark ? const Color(0xFF1E1E1E) : Colors.white,
                             decoration: _buildInputDecoration(
-                              labelText: 'Status Domisili',
-                              prefixIcon: Icons.apartment,
+                              labelText: 'Kabupaten/Kota',
+                              prefixIcon: Icons.location_city_outlined,
                               isDark: isDark,
                               accentColor: accentColor,
                             ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'Mukim',
-                                child: Text('Mukim (Asrama)'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Non-Mukim',
-                                child: Text('Non-Mukim'),
-                              ),
-                            ],
+                            items:
+                                westSumatraRegions
+                                    .map(
+                                      (region) => DropdownMenuItem(
+                                        value: region.name,
+                                        child: Text(
+                                          region.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
                             onChanged: (val) {
-                              if (val != null) setState(() => _residency = val);
+                              setState(() {
+                                _selectedMentorRegency = val;
+                                _selectedMentorDistrict = null;
+                              });
                             },
+                            validator:
+                                (val) =>
+                                    val == null || val.isEmpty
+                                        ? 'Kabupaten/kota wajib dipilih'
+                                        : null,
+                          ),
+                          const SizedBox(height: 16),
+                          DropdownButtonFormField<String>(
+                            initialValue:
+                                mentorDistrictOptions.contains(
+                                      _selectedMentorDistrict,
+                                    )
+                                    ? _selectedMentorDistrict
+                                    : null,
+                            isExpanded: true,
+                            style: fieldTextStyle,
+                            dropdownColor:
+                                isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                            decoration: _buildInputDecoration(
+                              labelText: 'Kecamatan',
+                              prefixIcon: Icons.map_outlined,
+                              isDark: isDark,
+                              accentColor: accentColor,
+                              hintText:
+                                  _selectedMentorRegency == null
+                                      ? 'Pilih kabupaten/kota dulu'
+                                      : 'Pilih kecamatan',
+                            ),
+                            items:
+                                mentorDistrictOptions
+                                    .map(
+                                      (district) => DropdownMenuItem(
+                                        value: district,
+                                        child: Text(
+                                          district,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                            onChanged:
+                                mentorDistrictOptions.isEmpty
+                                    ? null
+                                    : (val) {
+                                      setState(() {
+                                        _selectedMentorDistrict = val;
+                                      });
+                                    },
+                            validator:
+                                (val) =>
+                                    val == null || val.isEmpty
+                                        ? 'Kecamatan wajib dipilih'
+                                        : null,
+                          ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _mentorAddressDetailController,
+                            maxLines: 2,
+                            style: fieldTextStyle,
+                            decoration: _buildInputDecoration(
+                              labelText: 'Detail Alamat',
+                              prefixIcon: Icons.home_outlined,
+                              isDark: isDark,
+                              accentColor: accentColor,
+                              hintText: 'Nagari, jorong, atau jalan',
+                            ),
                           ),
                           _buildSectionHeader(
-                            '3. Akademik & Keahlian',
+                            '2. Fokus Bimbingan',
                             accentColor,
                           ),
                           TextFormField(
                             controller: _expertiseController,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                            style: fieldTextStyle,
                             decoration: _buildInputDecoration(
                               labelText: 'Bidang Keahlian',
-                              hintText: 'Tahfidz, Fiqh, Bahasa Arab...',
+                              hintText: 'Tahfidz, tahsin, fikih...',
                               prefixIcon: Icons.psychology_outlined,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _educationController,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            decoration: _buildInputDecoration(
-                              labelText: 'Riwayat Pendidikan',
-                              prefixIcon: Icons.school_outlined,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                            ),
-                          ),
-                          _buildSectionHeader(
-                            '4. Status Kepegawaian',
-                            accentColor,
-                          ),
-                          SizedBox(
-                            width: double.infinity,
-                            child: SegmentedButton<String>(
-                              segments: const [
-                                ButtonSegment(
-                                  value: 'Mentor',
-                                  label: Text('Mentor'),
-                                  icon: Icon(Icons.school_outlined, size: 16),
-                                ),
-                                ButtonSegment(
-                                  value: 'Ustadz',
-                                  label: Text('Ustadz'),
-                                  icon:
-                                      Icon(Icons.person_pin_outlined, size: 16),
-                                ),
-                              ],
-                              selected: {_employmentType},
-                              onSelectionChanged: (val) =>
-                                  setState(() => _employmentType = val.first),
-                              style: SegmentedButton.styleFrom(
-                                selectedBackgroundColor: accentColor.withValues(
-                                  alpha: 0.1,
-                                ),
-                                selectedForegroundColor: accentColor,
-                                textStyle: GoogleFonts.plusJakartaSans(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                side: BorderSide(
-                                  color:
-                                      isDark ? Colors.white12 : Colors.black12,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          TextFormField(
-                            controller: _certificationController,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            decoration: _buildInputDecoration(
-                              labelText: 'Sertifikasi / Sanad',
-                              hintText: 'Contoh: Sanad Al-Qur\'an 30 Juz',
-                              prefixIcon: Icons.verified_user_outlined,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                            ),
-                          ),
-                          _buildSectionHeader('4. Data Penugasan', accentColor),
-                          DropdownButtonFormField<String>(
-                            value: _employmentStatus,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              color: isDark ? Colors.white : Colors.black,
-                            ),
-                            dropdownColor:
-                                isDark ? const Color(0xFF1E1E1E) : Colors.white,
-                            decoration: _buildInputDecoration(
-                              labelText: 'Status Kepegawaian',
-                              prefixIcon: Icons.work_outline,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'Tetap',
-                                child: Text('Tetap'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Honorer',
-                                child: Text('Honorer'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Relawan',
-                                child: Text('Relawan'),
-                              ),
-                            ],
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => _employmentStatus = val);
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _positionController,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            decoration: _buildInputDecoration(
-                              labelText: 'Jabatan Sekarang',
-                              hintText: 'Wali Kelas, Pembina Asrama...',
-                              prefixIcon: Icons.workspace_premium_outlined,
-                              isDark: isDark,
-                              accentColor: accentColor,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _quotaController,
-                            keyboardType: TextInputType.number,
-                            style: GoogleFonts.plusJakartaSans(fontSize: 14),
-                            decoration: _buildInputDecoration(
-                              labelText: 'Maks. Kuota Binaan (Santri)',
-                              prefixIcon: Icons.groups_outlined,
                               isDark: isDark,
                               accentColor: accentColor,
                             ),
                           ),
                         ],
 
-                        const SizedBox(height: 32),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: accentColor,
-                              foregroundColor:
-                                  isDark ? Colors.black : Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              elevation: 8,
-                              shadowColor: accentColor.withValues(alpha: 0.3),
-                            ),
-                            onPressed: _submit,
-                            icon: const Icon(
-                              Icons.how_to_reg_rounded,
-                              size: 22,
-                            ),
-                            label: Text(
-                              'Konfirmasi & Daftarkan',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                              ),
-                            ),
+                        SizedBox(height: isCompact ? 20 : 12),
+                        if (isCompact) ...[
+                          _buildSubmitButton(
+                            accentColor: accentColor,
+                            isCompact: isCompact,
                           ),
-                        ),
-                        const SizedBox(height: 16),
+                        ],
                       ],
                     ),
                   ),
                 ),
               ),
+              if (!isCompact) ...[
+                const SizedBox(height: 16),
+                _buildSubmitButton(
+                  accentColor: accentColor,
+                  isCompact: isCompact,
+                ),
+              ],
             ],
           ),
         ),

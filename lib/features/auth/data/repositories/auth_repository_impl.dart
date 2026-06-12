@@ -1,39 +1,51 @@
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../data/models/user_model.dart';
 import '../../../../core/services/secure_storage_service.dart';
-import '../../../mentor/data/datasources/mock_santri_datasource.dart';
+import '../../../mentor/domain/repositories/santri_repository.dart';
+import '../../../mentor/data/repositories/santri_repository_impl.dart';
 
 /// Implementation of the [AuthRepository].
 /// This class resides in the [Data Layer] to coordinate between local and remote data sources.
 class AuthRepositoryImpl implements AuthRepository {
   final SecureStorageService secureStorage;
-  final _mockDataSource = MockSantriDataSource();
+  final SantriRepository santriRepository;
+  static const _mockJwt = 'mock-smartsantren-session-token';
 
-  AuthRepositoryImpl({required this.secureStorage});
+  static const Map<String, String> _emailAliases = {
+    'admin@smartsantren.com': 'admin@smartsantren.id',
+    'mentor@smartsantren.com': 'demo_mentor@smartsantren.id',
+    'mentor@smartsantren.id': 'demo_mentor@smartsantren.id',
+    'santri@smartsantren.com': 'santri@smartsantren.id',
+  };
+
+  AuthRepositoryImpl({
+    required this.secureStorage,
+    SantriRepository? santriRepository,
+  }) : santriRepository = santriRepository ?? SantriRepositoryImpl();
 
   @override
   Future<Either<Exception, User>> login(String email, String password) async {
     try {
-      // Look up user in mock data source by email
-      final userMatch = _mockDataSource.users.firstWhere(
-        (u) => u.email?.toLowerCase() == email.toLowerCase(),
-        orElse: () => UserModel(
-          id: '1',
-          name: email.contains('admin') ? 'Admin Pusat' : 'Ahmad Syafiq',
-          email: email,
-          role: email.contains('admin') ? UserRole.admin : (email.contains('mentor') ? UserRole.mentor : UserRole.santri),
-        ),
-      );
+      final normalizedEmail = _normalizeEmail(email);
+      final normalizedPassword = password.trim();
 
-      final userModel = User(
-        id: userMatch.id,
-        name: userMatch.name,
-        role: userMatch.role,
-        token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
-      );
+      if (normalizedEmail.isEmpty || normalizedPassword.isEmpty) {
+        return Left(Exception('Email dan password wajib diisi'));
+      }
 
-      return Right(userModel);
+      final userMatch = _findUserByEmail(normalizedEmail);
+      if (userMatch == null) {
+        return Left(Exception('Email tidak terdaftar'));
+      }
+
+      if (!_isValidMockPassword(userMatch, normalizedPassword)) {
+        return Left(Exception('Email atau password salah'));
+      }
+
+      return Right(_toDomainUser(userMatch, token: _mockJwt));
     } catch (e) {
       return Left(Exception('Login Failed: ${e.toString()}'));
     }
@@ -42,14 +54,6 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Exception, User>> biometricLogin() async {
     try {
-      // 1. Prompt native biometric auth (FaceID / Fingerprint)
-      final isAuthenticated = await Future.value(true); // MOCK
-
-      if (!isAuthenticated) {
-        return Left(Exception('Biometric Authentication Failed'));
-      }
-
-      // After biometric success, rely on cached session.
       return await checkLoggedInStatus();
     } catch (e) {
       return Left(Exception('Biometric Error: ${e.toString()}'));
@@ -69,33 +73,80 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Exception, User>> checkLoggedInStatus() async {
     try {
       final token = await secureStorage.getToken();
+      final currentUserJson = await secureStorage.getCurrentUserJson();
       final roleName = await secureStorage.getUserRole();
 
       if (token == null || token.isEmpty) {
         return Left(Exception('No user session found'));
       }
 
-      // Reconstruct a more accurate User from mock data based on role
+      if (currentUserJson != null && currentUserJson.isNotEmpty) {
+        final decoded = jsonDecode(currentUserJson) as Map<String, dynamic>;
+        final currentUser = UserModel.fromJson(decoded);
+
+        // Always try to sync with repository version to pick up changes
+        final repoUser = _findUserByEmail(currentUser.email ?? '');
+        if (repoUser != null) {
+          return Right(_toDomainUser(repoUser, token: token));
+        }
+
+        return Right(_toDomainUser(currentUser, token: token));
+      }
+
       UserRole role = UserRole.santri;
       if (roleName == 'admin') role = UserRole.admin;
       if (roleName == 'mentor') role = UserRole.mentor;
 
-      // Try to find a representative user for the role
-      final defaultUser = _mockDataSource.users.firstWhere(
+      final fallbackUser = santriRepository.users.firstWhere(
         (u) => u.role == role,
-        orElse: () => _mockDataSource.users.first,
+        orElse: () => santriRepository.users.first,
       );
 
-      final cachedUser = User(
-        id: defaultUser.id,
-        name: defaultUser.name,
-        role: role,
-        token: token,
-      );
-
-      return Right(cachedUser);
+      return Right(_toDomainUser(fallbackUser, token: token));
     } catch (e) {
       return Left(Exception('No user session found'));
     }
+  }
+
+  User _toDomainUser(UserModel user, {required String token}) {
+    return User(
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      token: token,
+      personalia: user.personalia,
+    );
+  }
+
+  String _normalizeEmail(String email) {
+    final normalized = email.trim().toLowerCase();
+    return _emailAliases[normalized] ?? normalized;
+  }
+
+  UserModel? _findUserByEmail(String email) {
+    for (final user in santriRepository.users) {
+      if ((user.email ?? '').toLowerCase() == email.toLowerCase()) {
+        return user;
+      }
+    }
+    return null;
+  }
+
+  bool _isValidMockPassword(UserModel user, String password) {
+    final savedPassword = user.personalia['password'];
+    if (savedPassword != null && savedPassword.isNotEmpty) {
+      return savedPassword == password;
+    }
+
+    if (password == 'password123') {
+      return true;
+    }
+
+    return switch (user.role) {
+      UserRole.admin => password == 'admin123',
+      UserRole.mentor => password == 'mentor123',
+      UserRole.santri => password == 'santri123',
+    };
   }
 }

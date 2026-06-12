@@ -5,8 +5,7 @@ import 'solarium_card.dart';
 class LogoutConfirmationDialog extends StatelessWidget {
   final VoidCallback onConfirm;
 
-  const LogoutConfirmationDialog({Key? key, required this.onConfirm})
-    : super(key: key);
+  const LogoutConfirmationDialog({super.key, required this.onConfirm});
 
   @override
   Widget build(BuildContext context) {

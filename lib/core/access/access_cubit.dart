@@ -22,14 +22,14 @@ class AccessState {
     this.mentorCanEditSantri = true,
     this.mentorCanDeleteSantri = false,
     this.mentorCanInputSetoran = true,
-    this.mentorCanTransferSantri = false,
+    this.mentorCanTransferSantri = true,
     this.mentorCanViewFinancials = false,
     this.santriCanEditProfile = true,
     this.santriCanInputTadarus = true,
     this.santriCanInputSholat = true,
     this.adminCanExportData = true,
     this.adminCanResetPasswords = true,
-    this.adminCanManageAnnouncements = true,
+    this.adminCanManageAnnouncements = false,
     this.auditLogEnabled = true,
     this.maintenanceMode = false,
   });
@@ -57,14 +57,14 @@ class AccessState {
       mentorCanEditSantri: map['mentorCanEditSantri'] ?? true,
       mentorCanDeleteSantri: map['mentorCanDeleteSantri'] ?? false,
       mentorCanInputSetoran: map['mentorCanInputSetoran'] ?? true,
-      mentorCanTransferSantri: map['mentorCanTransferSantri'] ?? false,
+      mentorCanTransferSantri: map['mentorCanTransferSantri'] ?? true,
       mentorCanViewFinancials: map['mentorCanViewFinancials'] ?? false,
       santriCanEditProfile: map['santriCanEditProfile'] ?? true,
       santriCanInputTadarus: map['santriCanInputTadarus'] ?? true,
       santriCanInputSholat: map['santriCanInputSholat'] ?? true,
       adminCanExportData: map['adminCanExportData'] ?? true,
       adminCanResetPasswords: map['adminCanResetPasswords'] ?? true,
-      adminCanManageAnnouncements: map['adminCanManageAnnouncements'] ?? true,
+      adminCanManageAnnouncements: map['adminCanManageAnnouncements'] ?? false,
       auditLogEnabled: map['auditLogEnabled'] ?? true,
       maintenanceMode: map['maintenanceMode'] ?? false,
     );
@@ -87,16 +87,23 @@ class AccessState {
   }) {
     return AccessState(
       mentorCanEditSantri: mentorCanEditSantri ?? this.mentorCanEditSantri,
-      mentorCanDeleteSantri: mentorCanDeleteSantri ?? this.mentorCanDeleteSantri,
-      mentorCanInputSetoran: mentorCanInputSetoran ?? this.mentorCanInputSetoran,
-      mentorCanTransferSantri: mentorCanTransferSantri ?? this.mentorCanTransferSantri,
-      mentorCanViewFinancials: mentorCanViewFinancials ?? this.mentorCanViewFinancials,
+      mentorCanDeleteSantri:
+          mentorCanDeleteSantri ?? this.mentorCanDeleteSantri,
+      mentorCanInputSetoran:
+          mentorCanInputSetoran ?? this.mentorCanInputSetoran,
+      mentorCanTransferSantri:
+          mentorCanTransferSantri ?? this.mentorCanTransferSantri,
+      mentorCanViewFinancials:
+          mentorCanViewFinancials ?? this.mentorCanViewFinancials,
       santriCanEditProfile: santriCanEditProfile ?? this.santriCanEditProfile,
-      santriCanInputTadarus: santriCanInputTadarus ?? this.santriCanInputTadarus,
+      santriCanInputTadarus:
+          santriCanInputTadarus ?? this.santriCanInputTadarus,
       santriCanInputSholat: santriCanInputSholat ?? this.santriCanInputSholat,
       adminCanExportData: adminCanExportData ?? this.adminCanExportData,
-      adminCanResetPasswords: adminCanResetPasswords ?? this.adminCanResetPasswords,
-      adminCanManageAnnouncements: adminCanManageAnnouncements ?? this.adminCanManageAnnouncements,
+      adminCanResetPasswords:
+          adminCanResetPasswords ?? this.adminCanResetPasswords,
+      adminCanManageAnnouncements:
+          adminCanManageAnnouncements ?? this.adminCanManageAnnouncements,
       auditLogEnabled: auditLogEnabled ?? this.auditLogEnabled,
       maintenanceMode: maintenanceMode ?? this.maintenanceMode,
     );
@@ -136,7 +143,7 @@ class AccessCubit extends Cubit<AccessState> {
         newState = state.copyWith(mentorCanTransferSantri: value);
         break;
       case 'mentorCanViewFinancials':
-        newState = state.copyWith(mentorCanViewFinancials: value);
+        newState = state.copyWith(mentorCanViewFinancials: false);
         break;
       case 'santriCanEditProfile':
         newState = state.copyWith(santriCanEditProfile: value);
@@ -154,7 +161,7 @@ class AccessCubit extends Cubit<AccessState> {
         newState = state.copyWith(adminCanResetPasswords: value);
         break;
       case 'adminCanManageAnnouncements':
-        newState = state.copyWith(adminCanManageAnnouncements: value);
+        newState = state.copyWith(adminCanManageAnnouncements: false);
         break;
       case 'auditLogEnabled':
         newState = state.copyWith(auditLogEnabled: value);

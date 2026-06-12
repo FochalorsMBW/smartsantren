@@ -92,20 +92,20 @@ class _SolariumStatCardState extends State<SolariumStatCard>
 
   String _animatedValue(double progress) {
     if (!widget.animateValue) return widget.value;
-    
+
     // Try to parse as number for count-up effect
     final numValue = int.tryParse(widget.value);
     if (numValue != null) {
       return (numValue * progress).round().toString();
     }
-    
+
     // For percentage values like "85%"
     final percentMatch = RegExp(r'^(\d+)%$').firstMatch(widget.value);
     if (percentMatch != null) {
       final num = int.parse(percentMatch.group(1)!);
       return '${(num * progress).round()}%';
     }
-    
+
     return widget.value;
   }
 
@@ -118,18 +118,17 @@ class _SolariumStatCardState extends State<SolariumStatCard>
       child: ScaleTransition(
         scale: _scaleAnim,
         child: GestureDetector(
-          onTapDown: widget.onTap != null
-              ? (_) => _pressController.forward()
-              : null,
-          onTapUp: widget.onTap != null
-              ? (_) {
-                  _pressController.reverse();
-                  widget.onTap?.call();
-                }
-              : null,
-          onTapCancel: widget.onTap != null
-              ? () => _pressController.reverse()
-              : null,
+          onTapDown:
+              widget.onTap != null ? (_) => _pressController.forward() : null,
+          onTapUp:
+              widget.onTap != null
+                  ? (_) {
+                    _pressController.reverse();
+                    widget.onTap?.call();
+                  }
+                  : null,
+          onTapCancel:
+              widget.onTap != null ? () => _pressController.reverse() : null,
           child: ScaleTransition(
             scale: _pressScaleAnim,
             child: _buildVariant(isDark),
@@ -310,7 +309,7 @@ class _SolariumStatCardState extends State<SolariumStatCard>
   Widget _buildTrend(bool isDark) {
     final isPositive = widget.trendPercent! >= 0;
     final trendColor = isPositive ? Colors.green : Colors.red;
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -321,7 +320,9 @@ class _SolariumStatCardState extends State<SolariumStatCard>
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isPositive ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+            isPositive
+                ? Icons.trending_up_rounded
+                : Icons.trending_down_rounded,
             size: 14,
             color: trendColor,
           ),

@@ -3,11 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../mentor/data/models/santri_model.dart';
+import '../../../../core/widgets/solarium_avatar.dart';
 import '../../../../core/widgets/solarium_card.dart';
 import 'admin_common_widgets.dart';
 
 class SantriListItem extends StatelessWidget {
-  final SantriModel santri;
+  final String santriId;
+  final String santriName;
+  final String santriPhotoUrl;
+  final String santriGender;
   final bool isDark;
   final Color accentColor;
   final bool isCompact;
@@ -18,9 +22,29 @@ class SantriListItem extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onTap;
 
-  const SantriListItem({
+  SantriListItem({
     super.key,
-    required this.santri,
+    required SantriModel santri,
+    required this.isDark,
+    required this.accentColor,
+    this.isCompact = false,
+    this.showAvatar = true,
+    this.highlightQuery,
+    this.useSlidable = true,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onTap,
+  }) : santriId = santri.id,
+       santriName = santri.name,
+       santriPhotoUrl = santri.photoUrl,
+       santriGender = santri.personalia['gender'] ?? '';
+
+  const SantriListItem.raw({
+    super.key,
+    required this.santriId,
+    required this.santriName,
+    required this.santriPhotoUrl,
+    this.santriGender = '',
     required this.isDark,
     required this.accentColor,
     this.isCompact = false,
@@ -34,16 +58,21 @@ class SantriListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 1. Ultimate UX Refinement: Premium Matte Gradients
     final editGradient = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors:
           isDark
-              ? [const Color(0xFF1A3A34), const Color(0xFF0F2622)]
-              : [const Color(0xFFF1F8E9), const Color(0xFFE8F5E9)],
+              ? [
+                accentColor.withValues(alpha: 0.22),
+                accentColor.withValues(alpha: 0.1),
+              ]
+              : [
+                accentColor.withValues(alpha: 0.14),
+                accentColor.withValues(alpha: 0.06),
+              ],
     );
-    final editIconColor = isDark ? Colors.greenAccent : Colors.green.shade800;
+    final editIconColor = accentColor;
 
     final deleteGradient = LinearGradient(
       begin: Alignment.topLeft,
@@ -54,24 +83,11 @@ class SantriListItem extends StatelessWidget {
               : [const Color(0xFFFFF1F1), const Color(0xFFFFEBEE)],
     );
     final deleteIconColor = isDark ? Colors.redAccent : Colors.red.shade800;
-
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 0 : 24,
-        vertical: isCompact ? 0 : 6,
-      ),
-      child: SolariumCard(
-        padding: EdgeInsets.zero,
-        margin: EdgeInsets.zero,
-        borderRadius: isCompact ? 16 : 20,
-        enableBlur: true,
-        onTap: onTap,
-        child: Stack(
-          children: [
-            (useSlidable
-                    ? Slidable(
-              key: ValueKey(santri.id),
-              // Start action (Edit)
+    final itemBody = _buildItemBody();
+    final body =
+        useSlidable
+            ? Slidable(
+              key: ValueKey(santriId),
               startActionPane: ActionPane(
                 motion: const DrawerMotion(),
                 extentRatio: isCompact ? 0.35 : 0.22,
@@ -97,7 +113,6 @@ class SantriListItem extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     child: Builder(
                       builder: (context) {
-                        // 2. Ultimate UX Refinement: Dynamic Scaling Icons
                         final slidable = Slidable.of(context);
                         return AnimatedBuilder(
                           animation: slidable!.animation,
@@ -140,7 +155,6 @@ class SantriListItem extends StatelessWidget {
                   ),
                 ],
               ),
-              // End action (Delete)
               endActionPane: ActionPane(
                 motion: const DrawerMotion(),
                 extentRatio: isCompact ? 0.35 : 0.22,
@@ -210,158 +224,126 @@ class SantriListItem extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? 8 : 16,
-                  vertical: isCompact ? 4 : 12,
-                ),
-                child: Row(
-                  children: [
-                    if (showAvatar && !isCompact) ...[
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: accentColor.withValues(alpha: 0.1),
-                        backgroundImage:
-                            santri.photoUrl.isNotEmpty
-                                ? NetworkImage(santri.photoUrl)
-                                : null,
-                        child:
-                            santri.photoUrl.isEmpty
-                                ? Icon(Icons.person, size: 20, color: accentColor)
-                                : null,
+              child: itemBody,
+            )
+            : itemBody;
+
+    return GestureDetector(
+      onLongPress:
+          useSlidable
+              ? null
+              : () {
+                HapticFeedback.selectionClick();
+                onEdit();
+              },
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 0 : 24,
+          vertical: isCompact ? 0 : 6,
+        ),
+        child: SolariumCard(
+          padding: EdgeInsets.zero,
+          margin: EdgeInsets.zero,
+          borderRadius: isCompact ? 16 : 20,
+          enableBlur: false,
+          glassVariant: SolariumGlassVariant.panel,
+          useRepaintBoundary: true,
+          onTap: onTap,
+          child: Stack(
+            children: [
+              body,
+              if (useSlidable && !isCompact) ...[
+                Positioned(
+                  right: 2,
+                  top: 30,
+                  bottom: 30,
+                  child: Container(
+                    width: 2,
+                    decoration: BoxDecoration(
+                      color: (isDark ? Colors.white : Colors.black).withValues(
+                        alpha: 0.1,
                       ),
-                      const SizedBox(width: 14),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _SantriNameHighlight(
-                            name: santri.name,
-                            isDark: isDark,
-                            isCompact: isCompact,
-                            accentColor: accentColor,
-                            query: highlightQuery,
-                          ),
-                          Text(
-                            santri.id,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: isCompact ? 8 : 11,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white38 : Colors.black38,
-                            ),
-                          ),
-                        ],
-                      ),
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                    if (isCompact)
-                      Container(
-                        width: 5,
-                        height: 5,
-                        decoration: const BoxDecoration(
-                          color: Colors.greenAccent,
-                          shape: BoxShape.circle,
-                        ),
-                      )
-                    else
-                      PulseStatusChip(isDark: isDark),
-                  ],
+                  ),
                 ),
+                Positioned(
+                  left: 2,
+                  top: 30,
+                  bottom: 30,
+                  child: Container(
+                    width: 2,
+                    decoration: BoxDecoration(
+                      color: (isDark ? Colors.white : Colors.black).withValues(
+                        alpha: 0.1,
+                      ),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildItemBody() {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 8 : 16,
+        vertical: isCompact ? 4 : 12,
+      ),
+      child: Row(
+        children: [
+          if (showAvatar && !isCompact) ...[
+            SolariumAvatar(
+              size: 40,
+              name: santriName,
+              photoUrl: santriPhotoUrl,
+              isDark: isDark,
+              accentColor: accentColor,
+              role: SolariumAvatarRole.santri,
+              gender: SolariumAvatarGenderParser.fromValue(santriGender),
+            ),
+            const SizedBox(width: 14),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _SantriNameHighlight(
+                  name: santriName,
+                  isDark: isDark,
+                  isCompact: isCompact,
+                  accentColor: accentColor,
+                  query: highlightQuery,
+                ),
+                Text(
+                  santriId,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: isCompact ? 8 : 11,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white38 : Colors.black38,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isCompact)
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(
+                color: accentColor,
+                shape: BoxShape.circle,
               ),
             )
-                    : Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isCompact ? 8 : 16,
-                          vertical: isCompact ? 4 : 12,
-                        ),
-                        child: Row(
-                          children: [
-                            if (showAvatar && !isCompact) ...[
-                              CircleAvatar(
-                                radius: 20,
-                                backgroundColor: accentColor.withValues(alpha: 0.1),
-                                backgroundImage:
-                                    santri.photoUrl.isNotEmpty
-                                        ? NetworkImage(santri.photoUrl)
-                                        : null,
-                                child:
-                                    santri.photoUrl.isEmpty
-                                        ? Icon(Icons.person, size: 20, color: accentColor)
-                                        : null,
-                              ),
-                              const SizedBox(width: 14),
-                            ],
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  _SantriNameHighlight(
-                                    name: santri.name,
-                                    isDark: isDark,
-                                    isCompact: isCompact,
-                                    accentColor: accentColor,
-                                    query: highlightQuery,
-                                  ),
-                                  Text(
-                                    santri.id,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: isCompact ? 8 : 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark ? Colors.white38 : Colors.black38,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (isCompact)
-                              Container(
-                                width: 5,
-                                height: 5,
-                                decoration: const BoxDecoration(
-                                  color: Colors.greenAccent,
-                                  shape: BoxShape.circle,
-                                ),
-                              )
-                            else
-                              PulseStatusChip(isDark: isDark),
-                          ],
-                        ),
-                      )),
-            // 3. Ultimate UX Refinement: Swipe Handle Cue
-            if (!isCompact) ...[
-              Positioned(
-                right: 2,
-                top: 30,
-                bottom: 30,
-                child: Container(
-                  width: 2,
-                  decoration: BoxDecoration(
-                    color: (isDark ? Colors.white : Colors.black).withValues(
-                      alpha: 0.1,
-                    ),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 2,
-                top: 30,
-                bottom: 30,
-                child: Container(
-                  width: 2,
-                  decoration: BoxDecoration(
-                    color: (isDark ? Colors.white : Colors.black).withValues(
-                      alpha: 0.1,
-                    ),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+          else
+            PulseStatusChip(isDark: isDark, accentColor: accentColor),
+        ],
       ),
     );
   }
@@ -421,8 +403,7 @@ class _SantriNameHighlight extends StatelessWidget {
       text: TextSpan(
         style: baseStyle,
         children: [
-          if (matchIndex > 0)
-            TextSpan(text: name.substring(0, matchIndex)),
+          if (matchIndex > 0) TextSpan(text: name.substring(0, matchIndex)),
           TextSpan(
             text: name.substring(matchIndex, matchEnd),
             style: baseStyle.copyWith(
@@ -430,8 +411,7 @@ class _SantriNameHighlight extends StatelessWidget {
               fontWeight: FontWeight.w900,
             ),
           ),
-          if (matchEnd < name.length)
-            TextSpan(text: name.substring(matchEnd)),
+          if (matchEnd < name.length) TextSpan(text: name.substring(matchEnd)),
         ],
       ),
     );

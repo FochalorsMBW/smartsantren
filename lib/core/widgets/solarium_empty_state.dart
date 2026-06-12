@@ -9,8 +9,10 @@ class SolariumEmptyState extends StatefulWidget {
   final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final IconData? actionIcon;
   final Color? accentColor;
   final double iconSize;
+  final EdgeInsetsGeometry padding;
 
   const SolariumEmptyState({
     super.key,
@@ -19,8 +21,10 @@ class SolariumEmptyState extends StatefulWidget {
     this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.actionIcon,
     this.accentColor,
     this.iconSize = 56,
+    this.padding = const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
   });
 
   @override
@@ -87,13 +91,14 @@ class _SolariumEmptyStateState extends State<SolariumEmptyState>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent =
-        widget.accentColor ?? (isDark ? Colors.greenAccent : const Color(0xFF1B5E20));
+        widget.accentColor ??
+        (isDark ? Colors.greenAccent : const Color(0xFF1B5E20));
 
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+          padding: widget.padding,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -149,7 +154,8 @@ class _SolariumEmptyStateState extends State<SolariumEmptyState>
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 14,
                         fontWeight: FontWeight.w400,
-                        color: isDark ? Colors.white54 : const Color(0xFF78716C),
+                        color:
+                            isDark ? Colors.white54 : const Color(0xFF78716C),
                         height: 1.5,
                       ),
                     ),
@@ -165,7 +171,10 @@ class _SolariumEmptyStateState extends State<SolariumEmptyState>
                     opacity: _textOpacity.value,
                     child: FilledButton.icon(
                       onPressed: widget.onAction,
-                      icon: const Icon(Icons.add_rounded, size: 18),
+                      icon: Icon(
+                        widget.actionIcon ?? Icons.add_rounded,
+                        size: 18,
+                      ),
                       label: Text(
                         widget.actionLabel!,
                         style: GoogleFonts.plusJakartaSans(
@@ -174,7 +183,8 @@ class _SolariumEmptyStateState extends State<SolariumEmptyState>
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: accent,
-                        foregroundColor: isDark ? Colors.black : Colors.white,
+                        foregroundColor:
+                            Theme.of(context).colorScheme.onPrimary,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 24,
                           vertical: 12,

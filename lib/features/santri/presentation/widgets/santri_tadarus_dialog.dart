@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/quran_data.dart';
 import '../../../../core/widgets/solarium_card.dart';
+import '../../../../core/widgets/solarium_input.dart';
 import '../../../mentor/data/models/santri_model.dart';
 
 class SantriTadarusDialog extends StatefulWidget {
   final SantriModel santri;
 
-  const SantriTadarusDialog({Key? key, required this.santri}) : super(key: key);
+  const SantriTadarusDialog({super.key, required this.santri});
 
   @override
   State<SantriTadarusDialog> createState() => _SantriTadarusDialogState();
@@ -39,7 +42,7 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
     final ayat = int.tryParse(_ayatController.text);
     if (ayat == null || ayat < 1 || ayat > _maxAyat) return;
 
-    // Return the new TadarusLog back to the caller
+    // Return the new Tilawah log payload through the legacy TadarusLog model.
     final newLog = TadarusLog(
       surahName: _selectedSurah!,
       ayat: ayat,
@@ -53,14 +56,17 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primaryColor = const Color(0xFF1B5E20);
-    final accentColor = isDark ? Colors.greenAccent : primaryColor;
+    final accentColor = theme.colorScheme.primary;
 
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: SolariumCard(
         padding: const EdgeInsets.all(24),
+        margin: EdgeInsets.zero,
+        borderRadius: 28,
+        glassVariant: SolariumGlassVariant.modal,
+        enableBlur: true,
         child: SingleChildScrollView(
           child: Form(
             key: _formKey,
@@ -73,7 +79,7 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.1),
+                        color: accentColor.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(Icons.menu_book, color: accentColor),
@@ -81,12 +87,8 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                     const SizedBox(width: 16),
                     Expanded(
                       child: Text(
-                        'Setor Bacaan\nTadarus Hari Ini',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : Colors.black87,
-                        ),
+                        'Setor Bacaan\nTilawah Hari Ini',
+                        style: AppTypography.titleMedium(isDark: isDark),
                       ),
                     ),
                   ],
@@ -98,7 +100,7 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                   '1. Surah yang Dibaca',
                   style: GoogleFonts.plusJakartaSans(
                     fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white70 : Colors.black54,
+                    color: AppColors.textSecondary(isDark),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -129,36 +131,18 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                     return TextFormField(
                       controller: fieldTextEditingController,
                       focusNode: fieldFocusNode,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: isDark ? Colors.white24 : Colors.black12,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: isDark ? Colors.white24 : Colors.black12,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: accentColor, width: 2),
-                        ),
-                        filled: true,
-                        fillColor:
-                            isDark
-                                ? Colors.white.withOpacity(0.05)
-                                : Colors.grey.shade50,
+                      decoration: solariumInputDecoration(
+                        context,
+                        accentColor: accentColor,
+                        fillColor: AppColors.surfaceControl(isDark),
                         hintText: 'Ketik nama surah...',
                         hintStyle: GoogleFonts.plusJakartaSans(
-                          color: Colors.grey,
+                          color: AppColors.textTertiary(isDark),
                         ),
                         suffixIcon: const Icon(Icons.search),
                       ),
                       style: GoogleFonts.plusJakartaSans(
-                        color: isDark ? Colors.white : Colors.black87,
+                        color: AppColors.textPrimary(isDark),
                       ),
                       validator: (val) {
                         if (val == null || val.isEmpty) {
@@ -184,7 +168,7 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         clipBehavior: Clip.antiAlias,
-                        color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+                        color: AppColors.glassModal(isDark),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxHeight: 200,
@@ -209,18 +193,15 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                                       Text(
                                         option.name,
                                         style: GoogleFonts.plusJakartaSans(
-                                          color:
-                                              isDark
-                                                  ? Colors.white
-                                                  : Colors.black87,
+                                          color: AppColors.textPrimary(isDark),
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                       Text(
-                                        'Juz ${option.juz} • ${option.numberOfAyahs} Ayat',
+                                        'Juz ${option.juz} - ${option.numberOfAyahs} Ayat',
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 12,
-                                          color: Colors.grey,
+                                          color: AppColors.textTertiary(isDark),
                                         ),
                                       ),
                                     ],
@@ -242,7 +223,7 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                     '2. Sampai Ayat Berapa?',
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white70 : Colors.black54,
+                      color: AppColors.textSecondary(isDark),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -250,40 +231,22 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                     controller: _ayatController,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: isDark ? Colors.white24 : Colors.black12,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: isDark ? Colors.white24 : Colors.black12,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: accentColor, width: 2),
-                      ),
-                      filled: true,
-                      fillColor:
-                          isDark
-                              ? Colors.white.withOpacity(0.05)
-                              : Colors.grey.shade50,
+                    decoration: solariumInputDecoration(
+                      context,
+                      accentColor: accentColor,
+                      fillColor: AppColors.surfaceControl(isDark),
                       hintText: 'Maks. $_maxAyat ayat',
                       hintStyle: GoogleFonts.plusJakartaSans(
-                        color: Colors.grey,
+                        color: AppColors.textTertiary(isDark),
                       ),
                       suffixText: '/ $_maxAyat',
                       suffixStyle: GoogleFonts.plusJakartaSans(
-                        color: Colors.grey,
+                        color: AppColors.textTertiary(isDark),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     style: GoogleFonts.plusJakartaSans(
-                      color: isDark ? Colors.white : Colors.black87,
+                      color: AppColors.textPrimary(isDark),
                       fontWeight: FontWeight.w600,
                     ),
                     validator: (val) {
@@ -302,17 +265,15 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white10 : Colors.grey.shade100,
+                      color: AppColors.surfaceControl(isDark),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isDark ? Colors.white12 : Colors.grey.shade300,
-                      ),
+                      border: Border.all(color: AppColors.borderSubtle(isDark)),
                     ),
                     child: Text(
                       'Pilih Surah pada tahap 1 untuk memasukkan ayat.',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.plusJakartaSans(
-                        color: Colors.grey,
+                        color: AppColors.textTertiary(isDark),
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -335,7 +296,7 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                         child: Text(
                           'Batal',
                           style: GoogleFonts.plusJakartaSans(
-                            color: Colors.grey,
+                            color: AppColors.textSecondary(isDark),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -348,9 +309,10 @@ class _SantriTadarusDialogState extends State<SantriTadarusDialog> {
                         onPressed: _selectedSurah == null ? null : _submit,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: accentColor,
-                          foregroundColor: isDark ? Colors.black : Colors.white,
-                          disabledBackgroundColor:
-                              isDark ? Colors.white12 : Colors.grey.shade300,
+                          foregroundColor: AppColors.onAccent(accentColor),
+                          disabledBackgroundColor: AppColors.surfaceControl(
+                            isDark,
+                          ),
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(

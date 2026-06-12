@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smartsantren/core/theme/app_colors.dart';
 import 'package:smartsantren/core/widgets/solarium_confirm_dialog.dart';
+import 'package:smartsantren/core/widgets/solarium_date_picker.dart';
+import 'package:smartsantren/core/widgets/solarium_input.dart';
 import '../widgets/admin_common_widgets.dart';
+import '../widgets/west_sumatra_regions.dart';
 
 class EditMentorScreen extends StatefulWidget {
   final String name;
@@ -49,29 +53,16 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
     BuildContext context,
     TextEditingController controller,
   ) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
+    final DateTime? picked = await SolariumDatePicker.show(
+      context,
       initialDate: DateTime.now().subtract(const Duration(days: 365 * 25)),
       firstDate: DateTime(1950),
       lastDate: DateTime.now(),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: widget.accentColor,
-              primary: widget.accentColor,
-              onPrimary: Colors.white,
-              surface: widget.isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              onSurface: widget.isDark ? Colors.white : Colors.black,
-            ),
-          ),
-          child: child!,
-        );
-      },
+      initialText: controller.text,
     );
     if (picked != null) {
       setState(() {
-        controller.text = "${picked.day}/${picked.month}/${picked.year}";
+        controller.text = SolariumDatePicker.format(picked);
       });
     }
   }
@@ -80,7 +71,7 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
     SolariumConfirmDialog.show(
       context,
       title: 'Konfirmasi Perubahan',
-      content: 'Apakah data Ustadz ${widget.name} sudah benar?',
+      content: 'Apakah data mentor ${widget.name} sudah benar?',
       confirmLabel: 'Sudah Benar',
       cancelLabel: 'Periksa Lagi',
       accentColor: widget.accentColor,
@@ -92,8 +83,24 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
     final result = <String, String>{
       for (final f in widget.fields)
         if (_controllers[f.key]!.text.trim().isNotEmpty)
-          f.key: _controllers[f.key]!.text.trim(),
+          f.key:
+              f.key == 'gender'
+                  ? (_controllers[f.key]!.text.trim() == 'Perempuan'
+                      ? 'P'
+                      : 'L')
+                  : _controllers[f.key]!.text.trim(),
     };
+    if (_controllers.containsKey('regency') ||
+        _controllers.containsKey('district')) {
+      final addressParts = [
+        _controllers['address_detail']?.text.trim(),
+        _controllers['district']?.text.trim(),
+        _controllers['regency']?.text.trim(),
+        westSumatraProvinceName,
+      ].whereType<String>().where((part) => part.isNotEmpty);
+      result['province'] = westSumatraProvinceName;
+      result['address'] = addressParts.join(', ');
+    }
     widget.onSave?.call(result);
     Navigator.pop(context); // Back to detail
   }
@@ -190,6 +197,128 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
   }
 
   Widget _buildFieldItem(AdminField f, bool isDark, Color cc) {
+    if (f.key == 'gender') {
+      final List<String> opts = ['Laki-laki', 'Perempuan'];
+      final currentVal = _controllers[f.key]!.text;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: DropdownButtonFormField<String>(
+          initialValue: opts.contains(currentVal) ? currentVal : null,
+          items:
+              opts
+                  .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+                  .toList(),
+          onChanged: (val) {
+            setState(() {
+              _controllers[f.key]!.text = val ?? '';
+            });
+          },
+          decoration: _buildInputDecoration(f, cc),
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: isDark ? Colors.white : Colors.black,
+          ),
+          dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          borderRadius: BorderRadius.circular(SolariumInputTokens.borderRadius),
+        ),
+      );
+    }
+
+    if (f.key == 'regency') {
+      final currentVal = _controllers[f.key]!.text;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: DropdownButtonFormField<String>(
+          initialValue:
+              westSumatraRegions.any((region) => region.name == currentVal)
+                  ? currentVal
+                  : null,
+          isExpanded: true,
+          items:
+              westSumatraRegions
+                  .map(
+                    (region) => DropdownMenuItem(
+                      value: region.name,
+                      child: Text(
+                        region.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+          onChanged: (val) {
+            setState(() {
+              _controllers[f.key]!.text = val ?? '';
+              final districtController = _controllers['district'];
+              if (!westSumatraDistrictsFor(
+                val,
+              ).contains(districtController?.text)) {
+                districtController?.clear();
+              }
+            });
+          },
+          decoration: _buildInputDecoration(f, cc),
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: isDark ? Colors.white : Colors.black,
+          ),
+          dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          borderRadius: BorderRadius.circular(SolariumInputTokens.borderRadius),
+        ),
+      );
+    }
+
+    if (f.key == 'district') {
+      final districtOptions = westSumatraDistrictsFor(
+        _controllers['regency']?.text,
+      );
+      final currentVal = _controllers[f.key]!.text;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: DropdownButtonFormField<String>(
+          initialValue:
+              districtOptions.contains(currentVal) ? currentVal : null,
+          isExpanded: true,
+          items:
+              districtOptions
+                  .map(
+                    (district) => DropdownMenuItem(
+                      value: district,
+                      child: Text(
+                        district,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+          onChanged:
+              districtOptions.isEmpty
+                  ? null
+                  : (val) {
+                    setState(() {
+                      _controllers[f.key]!.text = val ?? '';
+                    });
+                  },
+          decoration: _buildInputDecoration(
+            f,
+            cc,
+            hintText:
+                districtOptions.isEmpty
+                    ? 'Pilih kabupaten/kota dulu'
+                    : 'Pilih kecamatan',
+          ),
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: isDark ? Colors.white : Colors.black,
+          ),
+          dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          borderRadius: BorderRadius.circular(SolariumInputTokens.borderRadius),
+        ),
+      );
+    }
+
     if (f.key == 'dob') {
       return Padding(
         padding: const EdgeInsets.only(bottom: 16),
@@ -216,7 +345,7 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
       return Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: DropdownButtonFormField<String>(
-          value: opts.contains(currentVal) ? currentVal : null,
+          initialValue: opts.contains(currentVal) ? currentVal : null,
           items:
               opts
                   .map((o) => DropdownMenuItem(value: o, child: Text(o)))
@@ -232,7 +361,7 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
             color: isDark ? Colors.white : Colors.black,
           ),
           dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(SolariumInputTokens.borderRadius),
         ),
       );
     }
@@ -243,7 +372,7 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
       return Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: DropdownButtonFormField<String>(
-          value: opts.contains(currentVal) ? currentVal : null,
+          initialValue: opts.contains(currentVal) ? currentVal : null,
           items:
               opts
                   .map(
@@ -264,7 +393,7 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
             color: isDark ? Colors.white : Colors.black,
           ),
           dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(SolariumInputTokens.borderRadius),
         ),
       );
     }
@@ -284,27 +413,13 @@ class _EditMentorScreenState extends State<EditMentorScreen> {
     Color cc, {
     String? hintText,
   }) {
-    return InputDecoration(
+    return solariumInputDecoration(
+      context,
       labelText: f.label,
       hintText: hintText,
-      prefixIcon: Icon(f.icon, size: 20, color: cc),
-      filled: true,
-      fillColor:
-          widget.isDark
-              ? Colors.white.withValues(alpha: 0.03)
-              : Colors.black.withValues(alpha: 0.02),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.1)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: cc, width: 1.5),
-      ),
+      prefixIcon: f.icon,
+      accentColor: cc,
+      fillColor: AppColors.surfaceControl(widget.isDark),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       labelStyle: GoogleFonts.plusJakartaSans(fontSize: 13, color: Colors.grey),
     );

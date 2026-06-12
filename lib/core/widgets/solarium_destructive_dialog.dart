@@ -10,19 +10,21 @@ class SolariumDestructiveDialog extends StatelessWidget {
   final String cancelLabel;
 
   const SolariumDestructiveDialog({
-    Key? key,
+    super.key,
     required this.title,
     required this.content,
     required this.onConfirm,
     this.confirmLabel = 'Hapus',
     this.cancelLabel = 'Batal',
-  }) : super(key: key);
+  });
 
   static Future<T?> show<T>(
     BuildContext context, {
     required String title,
     required String content,
     required VoidCallback onConfirm,
+    String confirmLabel = 'Hapus',
+    String cancelLabel = 'Batal',
   }) {
     return showDialog<T>(
       context: context,
@@ -32,6 +34,8 @@ class SolariumDestructiveDialog extends StatelessWidget {
             title: title,
             content: content,
             onConfirm: onConfirm,
+            confirmLabel: confirmLabel,
+            cancelLabel: cancelLabel,
           ),
     );
   }

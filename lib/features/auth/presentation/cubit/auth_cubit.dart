@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/services/secure_storage_service.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../data/models/user_model.dart' as model; // Import Model DTO
 import 'auth_state.dart';
+import 'package:smartsantren/features/mentor/data/repositories/santri_repository_impl.dart';
 
 class AuthCubit extends Cubit<AuthState> {
   final AuthRepository authRepository;
@@ -20,20 +23,13 @@ class AuthCubit extends Cubit<AuthState> {
         // Cek login status via Repo (Returns Either)
         final result = await authRepository.checkLoggedInStatus();
 
-        result.fold(
+        await result.fold<Future<void>>(
           (failure) async {
             await secureStorage.deleteAll();
             emit(Unauthenticated());
           },
-          (user) {
-            // Mapped to DTO Model
-            final userModel = model.UserModel(
-              id: user.id,
-              name: user.name,
-              email: 'cached@user.com',
-              role: model.UserRole.values.byName(user.role.name),
-            );
-            emit(Authenticated(userModel, user.token));
+          (user) async {
+            emit(Authenticated(_mapDomainUser(user), user.token));
           },
         );
       } else {
@@ -49,21 +45,14 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
 
     final result = await authRepository.login(email, password);
-    result.fold(
-      (failure) {
+    await result.fold<Future<void>>(
+      (failure) async {
         emit(AuthError(failure.toString()));
         emit(Unauthenticated());
       },
       (user) async {
-        await secureStorage.saveToken(user.token);
-        await secureStorage.saveUserRole(user.role.name);
-
-        final userModel = model.UserModel(
-          id: user.id,
-          name: user.name,
-          email: email,
-          role: model.UserRole.values.byName(user.role.name),
-        );
+        final userModel = _mapDomainUser(user);
+        await _persistSession(userModel, user.token);
         emit(Authenticated(userModel, user.token));
       },
     );
@@ -74,21 +63,14 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
 
     final result = await authRepository.biometricLogin();
-    result.fold(
-      (failure) {
+    await result.fold<Future<void>>(
+      (failure) async {
         emit(AuthError(failure.toString()));
         emit(Unauthenticated());
       },
       (user) async {
-        await secureStorage.saveToken(user.token);
-        await secureStorage.saveUserRole(user.role.name);
-
-        final userModel = model.UserModel(
-          id: user.id,
-          name: user.name,
-          email: 'bio@user.com',
-          role: model.UserRole.values.byName(user.role.name),
-        );
+        final userModel = _mapDomainUser(user);
+        await _persistSession(userModel, user.token);
         emit(Authenticated(userModel, user.token));
       },
     );
@@ -102,10 +84,46 @@ class AuthCubit extends Cubit<AuthState> {
     emit(Unauthenticated());
   }
 
-  // Compatibility method for profile page flow.
-  void updateProfile({
-    required String name,
-    required String bio,
-    required String halaqoh,
-  }) {}
+  Future<void> updateProfile({
+    String? name,
+    String? bio,
+    String? halaqoh,
+    String? password,
+  }) async {
+    final currentState = state;
+    if (currentState is! Authenticated) return;
+
+    final Map<String, String> newPersonalia = {
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      if (bio != null && bio.trim().isNotEmpty) 'bio': bio.trim(),
+      if (halaqoh != null && halaqoh.trim().isNotEmpty) 'halaqoh': halaqoh.trim(),
+      if (password != null && password.isNotEmpty) 'password': password,
+    };
+
+    // Update in SantriRepositoryImpl singleton
+    final repo = SantriRepositoryImpl();
+    repo.updateUserPersonalia(currentState.user.id, newPersonalia);
+
+    // Get the updated user from repository to keep UI in sync
+    final updatedUser = repo.users.firstWhere((u) => u.id == currentState.user.id);
+
+    await secureStorage.saveCurrentUserJson(jsonEncode(updatedUser.toJson()));
+    emit(Authenticated(updatedUser, currentState.token));
+  }
+
+  model.UserModel _mapDomainUser(User user) {
+    return model.UserModel(
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: model.UserRole.values.byName(user.role.name),
+      personalia: user.personalia,
+    );
+  }
+
+  Future<void> _persistSession(model.UserModel user, String token) async {
+    await secureStorage.saveToken(token);
+    await secureStorage.saveUserRole(user.role.name);
+    await secureStorage.saveCurrentUserJson(jsonEncode(user.toJson()));
+  }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/widgets/solarium_avatar.dart';
 import '../../../../core/widgets/solarium_card.dart';
 import '../../data/models/santri_model.dart';
 import '../../domain/entities/santri_extensions.dart';
@@ -10,13 +10,14 @@ class MentorSelectSantriDialog extends StatefulWidget {
   final Color accentColor;
 
   const MentorSelectSantriDialog({
-    Key? key,
+    super.key,
     required this.santriList,
     this.accentColor = const Color(0xFF1B5E20),
-  }) : super(key: key);
+  });
 
   @override
-  State<MentorSelectSantriDialog> createState() => _MentorSelectSantriDialogState();
+  State<MentorSelectSantriDialog> createState() =>
+      _MentorSelectSantriDialogState();
 }
 
 class _MentorSelectSantriDialogState extends State<MentorSelectSantriDialog> {
@@ -37,9 +38,10 @@ class _MentorSelectSantriDialogState extends State<MentorSelectSantriDialog> {
 
   void _onSearchChanged(String query) {
     setState(() {
-      _filteredList = widget.santriList
-          .where((s) => s.name.toLowerCase().contains(query.toLowerCase()))
-          .toList();
+      _filteredList =
+          widget.santriList
+              .where((s) => s.name.toLowerCase().contains(query.toLowerCase()))
+              .toList();
     });
   }
 
@@ -67,14 +69,13 @@ class _MentorSelectSantriDialogState extends State<MentorSelectSantriDialog> {
                 padding: const EdgeInsets.fromLTRB(24, 20, 16, 20),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [
-                      deepGreen,
-                      deepGreen.withValues(alpha: 0.8),
-                    ],
+                    colors: [deepGreen, deepGreen.withValues(alpha: 0.8)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -134,102 +135,133 @@ class _MentorSelectSantriDialogState extends State<MentorSelectSantriDialog> {
                     hintText: 'Cari nama santri...',
                     prefixIcon: Icon(Icons.search, color: deepGreen, size: 20),
                     filled: true,
-                    fillColor: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.03),
+                    fillColor:
+                        isDark
+                            ? Colors.white.withValues(alpha: 0.05)
+                            : Colors.black.withValues(alpha: 0.03),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    hintStyle: GoogleFonts.plusJakartaSans(fontSize: 14, color: Colors.grey),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    hintStyle: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      color: Colors.grey,
+                    ),
                   ),
                 ),
               ),
 
               // --- Student List ---
               Flexible(
-                child: _filteredList.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(40),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.person_search_rounded, size: 48, color: Colors.grey.withOpacity(0.3)),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Santri tidak ditemukan',
-                                style: GoogleFonts.plusJakartaSans(color: Colors.grey),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                        shrinkWrap: true,
-                        itemCount: _filteredList.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final santri = _filteredList[index];
-                          return Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () => Navigator.of(context).pop(santri),
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05),
+                child:
+                    _filteredList.isEmpty
+                        ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(40),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.person_search_rounded,
+                                  size: 48,
+                                  color: Colors.grey.withValues(alpha: 0.3),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Santri tidak ditemukan',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.grey,
                                   ),
-                                  borderRadius: BorderRadius.circular(16),
                                 ),
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 18,
-                                      backgroundColor: deepGreen.withOpacity(0.12),
-                                      backgroundImage: santri.photoUrl.isNotEmpty 
-                                        ? NetworkImage(santri.photoUrl) 
-                                        : null,
-                                      child: santri.photoUrl.isEmpty 
-                                        ? Icon(Icons.person, color: deepGreen, size: 18) 
-                                        : null,
+                              ],
+                            ),
+                          ),
+                        )
+                        : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                          shrinkWrap: true,
+                          itemCount: _filteredList.length,
+                          separatorBuilder:
+                              (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final santri = _filteredList[index];
+                            return Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => Navigator.of(context).pop(santri),
+                                borderRadius: BorderRadius.circular(16),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color:
+                                          isDark
+                                              ? Colors.white.withValues(
+                                                alpha: 0.05,
+                                              )
+                                              : Colors.black.withValues(
+                                                alpha: 0.05,
+                                              ),
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            santri.name,
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 14,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SolariumAvatar(
+                                        size: 36,
+                                        name: santri.name,
+                                        photoUrl: santri.photoUrl,
+                                        isDark: isDark,
+                                        accentColor: deepGreen,
+                                        role: SolariumAvatarRole.santri,
+                                        gender:
+                                            SolariumAvatarGenderParser.fromValue(
+                                              santri.personalia['gender'],
                                             ),
-                                          ),
-                                          Text(
-                                            'Target: ${santri.activeTarget}',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 11,
-                                              color: Colors.grey,
-                                            ),
-                                          ),
-                                        ],
                                       ),
-                                    ),
-                                    Icon(
-                                      Icons.arrow_forward_ios_rounded,
-                                      size: 14,
-                                      color: Colors.grey.withOpacity(0.5),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              santri.name,
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 14,
+                                                  ),
+                                            ),
+                                            Text(
+                                              'Target: ${santri.activeTarget}',
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                    fontSize: 11,
+                                                    color: Colors.grey,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.arrow_forward_ios_rounded,
+                                        size: 14,
+                                        color: Colors.grey.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            );
+                          },
+                        ),
               ),
             ],
           ),

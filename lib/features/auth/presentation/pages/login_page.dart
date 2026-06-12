@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smartsantren/core/access/app_access_policy.dart';
 import 'package:smartsantren/core/widgets/solarium_toast.dart';
+import 'package:smartsantren/core/widgets/smartsantren_logo.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/auth_state.dart';
 
@@ -123,9 +125,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
       duration: const Duration(seconds: 4),
     )..repeat(reverse: true);
 
-    _orbPulse = Tween<double>(begin: 0.85, end: 1.15).animate(
-      CurvedAnimation(parent: _orbController, curve: Curves.easeInOut),
-    );
+    _orbPulse = Tween<double>(
+      begin: 0.85,
+      end: 1.15,
+    ).animate(CurvedAnimation(parent: _orbController, curve: Curves.easeInOut));
 
     // Error Shake
     _shakeController = AnimationController(
@@ -140,18 +143,24 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
     // Focus listeners
     _emailFocus.addListener(() {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _emailHasFocus = _emailFocus.hasFocus);
+        if (mounted) {
+          setState(() => _emailHasFocus = _emailFocus.hasFocus);
+        }
       });
     });
     _passwordFocus.addListener(() {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _passwordHasFocus = _passwordFocus.hasFocus);
+        if (mounted) {
+          setState(() => _passwordHasFocus = _passwordFocus.hasFocus);
+        }
       });
     });
 
     // Start entrance
     Future.delayed(const Duration(milliseconds: 200), () {
-      if (mounted) _entranceController.forward();
+      if (mounted) {
+        _entranceController.forward();
+      }
     });
   }
 
@@ -171,9 +180,9 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
     if (_formKey.currentState?.validate() ?? false) {
       HapticFeedback.mediumImpact();
       context.read<AuthCubit>().login(
-            _emailController.text.trim(),
-            _passwordController.text,
-          );
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
     } else {
       // Shake animation on validation failure
       HapticFeedback.heavyImpact();
@@ -190,8 +199,9 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const deepGreen = Color(0xFF1B5E20);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accentColor = theme.colorScheme.primary;
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
@@ -210,7 +220,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
             return Stack(
               children: [
                 // ─── Animated Background ──────────────────────────────────
-                _buildAnimatedBackground(isDark),
+                _buildAnimatedBackground(isDark, accentColor),
 
                 // ─── Content ──────────────────────────────────────────────
                 SafeArea(
@@ -222,11 +232,11 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                       ),
                       child: Column(
                         children: [
-                          _buildLogoSection(isDark, deepGreen),
+                          _buildLogoSection(isDark, accentColor),
                           const SizedBox(height: 40),
-                          _buildLoginCard(context, isDark, deepGreen, size),
+                          _buildLoginCard(context, isDark, size, accentColor),
                           const SizedBox(height: 24),
-                          _buildQuickFill(isDark, deepGreen),
+                          _buildQuickFill(isDark, accentColor),
                         ],
                       ),
                     ),
@@ -240,34 +250,35 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildAnimatedBackground(bool isDark) {
+  Widget _buildAnimatedBackground(bool isDark, Color accentColor) {
     return Stack(
       children: [
         // Base gradient
         Positioned.fill(
           child: Container(
             decoration: BoxDecoration(
-              gradient: isDark
-                  ? const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF1C1917),
-                        Color(0xFF252220),
-                        Color(0xFF1C1917),
-                      ],
-                    )
-                  : const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFF8FAFC),
-                        Color(0xFFF0FDF4),
-                        Color(0xFFFFF8E7),
-                        Color(0xFFF8FAFC),
-                      ],
-                      stops: [0.0, 0.35, 0.7, 1.0],
-                    ),
+              gradient:
+                  isDark
+                      ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF1C1917),
+                          Color(0xFF252220),
+                          Color(0xFF1C1917),
+                        ],
+                      )
+                      : const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFFF8FAFC),
+                          Color(0xFFF0FDF4),
+                          Color(0xFFFFF8E7),
+                          Color(0xFFF8FAFC),
+                        ],
+                        stops: [0.0, 0.35, 0.7, 1.0],
+                      ),
             ),
           ),
         ),
@@ -285,9 +296,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                     scale: _orbPulse.value,
                     child: _ambientOrb(
                       size: 300,
-                      color: isDark
-                          ? const Color(0xFF1B5E20).withValues(alpha: 0.3)
-                          : const Color(0xFFD1FAE5).withValues(alpha: 0.5),
+                      color:
+                          isDark
+                              ? accentColor.withValues(alpha: 0.3)
+                              : accentColor.withValues(alpha: 0.1),
                     ),
                   ),
                 ),
@@ -298,9 +310,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                     scale: 2.0 - _orbPulse.value,
                     child: _ambientOrb(
                       size: 260,
-                      color: isDark
-                          ? const Color(0xFF2E7D32).withValues(alpha: 0.2)
-                          : const Color(0xFFFCD34D).withValues(alpha: 0.35),
+                      color:
+                          isDark
+                              ? const Color(0xFF2E7D32).withValues(alpha: 0.2)
+                              : const Color(0xFFFCD34D).withValues(alpha: 0.35),
                     ),
                   ),
                 ),
@@ -311,9 +324,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                     scale: _orbPulse.value * 0.9 + 0.1,
                     child: _ambientOrb(
                       size: 140,
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.03)
-                          : const Color(0xFF6EE7B7).withValues(alpha: 0.25),
+                      color:
+                          isDark
+                              ? Colors.white.withValues(alpha: 0.03)
+                              : const Color(0xFF6EE7B7).withValues(alpha: 0.25),
                     ),
                   ),
                 ),
@@ -339,50 +353,14 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildLogoSection(bool isDark, Color deepGreen) {
+  Widget _buildLogoSection(bool isDark, Color accentColor) {
     return Opacity(
       opacity: _logoOpacity.value,
       child: Transform.scale(
         scale: _logoScale.value,
         child: Column(
           children: [
-            // Logo with gradient background
-            Container(
-              width: 92,
-              height: 92,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: isDark
-                      ? [const Color(0xFF2E7D32), const Color(0xFF1B5E20)]
-                      : [deepGreen, const Color(0xFF2E7D32)],
-                ),
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: deepGreen.withValues(alpha: isDark ? 0.4 : 0.25),
-                    blurRadius: 30,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.mosque_rounded,
-                size: 48,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'SmartSantren',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-                color: isDark ? Colors.white : deepGreen,
-                letterSpacing: -1.0,
-              ),
-            ),
+            const SmartSantrenLogo(showWordmark: true, width: 160, height: 160),
             const SizedBox(height: 6),
             Text(
               'Portal Akademik Pesantren Modern',
@@ -401,19 +379,19 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
   Widget _buildLoginCard(
     BuildContext context,
     bool isDark,
-    Color deepGreen,
     Size size,
+    Color accentColor,
   ) {
-    final accentColor = isDark ? Colors.greenAccent : deepGreen;
     return AnimatedBuilder(
       animation: _shakeController,
       builder: (context, child) {
         // Shake offset: sin wave that decays
-        final shakeOffset = _shakeAnimation.value > 0
-            ? math.sin(_shakeAnimation.value * math.pi * 4) *
-                8 *
-                (1 - _shakeAnimation.value)
-            : 0.0;
+        final shakeOffset =
+            _shakeAnimation.value > 0
+                ? math.sin(_shakeAnimation.value * math.pi * 4) *
+                    8 *
+                    (1 - _shakeAnimation.value)
+                : 0.0;
 
         return Transform.translate(
           offset: Offset(shakeOffset, 0),
@@ -432,25 +410,28 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                 width: size.width > 480 ? 460 : double.infinity,
                 padding: const EdgeInsets.all(28),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.white.withValues(alpha: 0.72),
+                  color:
+                      isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.72),
                   borderRadius: BorderRadius.circular(28),
                   border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.white.withValues(alpha: 0.9),
+                    color:
+                        isDark
+                            ? Colors.white.withValues(alpha: 0.1)
+                            : Colors.white.withValues(alpha: 0.9),
                     width: 1.5,
                   ),
-                  boxShadow: isDark
-                      ? []
-                      : [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 40,
-                            offset: const Offset(0, 12),
-                          ),
-                        ],
+                  boxShadow:
+                      isDark
+                          ? []
+                          : [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 40,
+                              offset: const Offset(0, 12),
+                            ),
+                          ],
                 ),
                 child: Form(
                   key: _formKey,
@@ -472,9 +453,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                         'Gunakan email dan password yang terdaftar.',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13,
-                          color: isDark
-                              ? Colors.grey.shade400
-                              : const Color(0xFF78716C),
+                          color:
+                              isDark
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF78716C),
                         ),
                       ),
                       const SizedBox(height: 28),
@@ -489,7 +471,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                           label: 'Email',
                           icon: Icons.email_outlined,
                           isDark: isDark,
-                          deepGreen: deepGreen,
+                          accentColor: accentColor,
                           keyboardType: TextInputType.emailAddress,
                           validator: (v) {
                             if (v == null || v.isEmpty) {
@@ -514,7 +496,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                           label: 'Password',
                           icon: Icons.lock_outline,
                           isDark: isDark,
-                          deepGreen: deepGreen,
+                          accentColor: accentColor,
                           obscureText: _obscurePassword,
                           suffixIcon: IconButton(
                             icon: AnimatedSwitcher(
@@ -527,9 +509,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                                 size: 20,
                               ),
                             ),
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
+                            onPressed:
+                                () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
                           ),
                           validator: (v) {
                             if (v == null || v.isEmpty) {
@@ -550,7 +533,11 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () {},
+                            onPressed:
+                                () => AppPopup.info(
+                                  context,
+                                  'Reset password dikelola admin pondok. Hubungi administrator untuk bantuan akses.',
+                                ),
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 4,
@@ -575,8 +562,42 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                         opacity: _buttonOpacity.value,
                         child: _MorphingLoginButton(
                           isDark: isDark,
-                          deepGreen: deepGreen,
+                          accentColor: accentColor,
                           onPressed: _onLoginPressed,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      // Zero-gadget account policy note
+                      Opacity(
+                        opacity: _buttonOpacity.value,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(
+                              alpha: isDark ? 0.12 : 0.08,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: accentColor.withValues(alpha: 0.18),
+                            ),
+                          ),
+                          child: Text(
+                            'Akun santri dibuat oleh admin atau mentor.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color:
+                                  isDark
+                                      ? Colors.white.withValues(alpha: 0.72)
+                                      : const Color(0xFF3F3A34),
+                              height: 1.35,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -597,7 +618,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
     required String label,
     required IconData icon,
     required bool isDark,
-    required Color deepGreen,
+    required Color accentColor,
     TextInputType? keyboardType,
     bool obscureText = false,
     Widget? suffixIcon,
@@ -608,16 +629,16 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
       curve: Curves.easeOut,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        boxShadow: hasFocus
-            ? [
-                BoxShadow(
-                  color: (isDark ? Colors.greenAccent : deepGreen)
-                      .withValues(alpha: 0.15),
-                  blurRadius: 12,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : [],
+        boxShadow:
+            hasFocus
+                ? [
+                  BoxShadow(
+                    color: accentColor.withValues(alpha: 0.15),
+                    blurRadius: 12,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+                : [],
       ),
       child: TextFormField(
         controller: controller,
@@ -629,26 +650,21 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
           labelText: label,
           prefixIcon: AnimatedContainer(
             duration: const Duration(milliseconds: 250),
-            child: Icon(
-              icon,
-              size: 20,
-              color:
-                  hasFocus ? (isDark ? Colors.greenAccent : deepGreen) : null,
-            ),
+            child: Icon(icon, size: 20, color: hasFocus ? accentColor : null),
           ),
           suffixIcon: suffixIcon,
           filled: true,
-          fillColor: isDark
-              ? Colors.white.withValues(alpha: hasFocus ? 0.1 : 0.06)
-              : Colors.white.withValues(alpha: hasFocus ? 1.0 : 0.9),
+          fillColor:
+              isDark
+                  ? Colors.white.withValues(alpha: hasFocus ? 0.1 : 0.06)
+                  : Colors.white.withValues(alpha: hasFocus ? 1.0 : 0.9),
         ),
         validator: validator,
       ),
     );
   }
 
-  Widget _buildQuickFill(bool isDark, Color deepGreen) {
-    final color = isDark ? Colors.greenAccent : deepGreen;
+  Widget _buildQuickFill(bool isDark, Color accentColor) {
     return Opacity(
       opacity: _quickFillOpacity.value,
       child: Column(
@@ -670,25 +686,45 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                 'Admin',
                 Icons.admin_panel_settings_outlined,
                 () => _fillQuickLogin('admin@smartsantren.id'),
-                color,
+                accentColor,
                 isDark,
               ),
               _quickPill(
                 'Mentor',
                 Icons.school_outlined,
                 () => _fillQuickLogin('mentor@smartsantren.id'),
-                color,
+                accentColor,
                 isDark,
               ),
-              _quickPill(
-                'Santri',
-                Icons.person_outlined,
-                () => _fillQuickLogin('santri@smartsantren.id'),
-                color,
-                isDark,
-              ),
+              if (AppAccessPolicy.showSantriDemoLogin)
+                _quickPill(
+                  'Santri',
+                  Icons.person_outlined,
+                  () => _fillQuickLogin('santri@smartsantren.id'),
+                  accentColor,
+                  isDark,
+                ),
             ],
           ),
+          if (!AppAccessPolicy.showSantriDemoLogin) ...[
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                'Mode santri diarsipkan mengikuti kebijakan zero gadget.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color:
+                      isDark
+                          ? Colors.white.withValues(alpha: 0.42)
+                          : Colors.black.withValues(alpha: 0.38),
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -712,9 +748,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
           decoration: BoxDecoration(
             color: color.withValues(alpha: isDark ? 0.15 : 0.08),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: color.withValues(alpha: 0.3),
-            ),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -741,12 +775,12 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
 /// Normal → Loading (shrinks to circle with spinner) → Success (checkmark)
 class _MorphingLoginButton extends StatelessWidget {
   final bool isDark;
-  final Color deepGreen;
+  final Color accentColor;
   final VoidCallback onPressed;
 
   const _MorphingLoginButton({
     required this.isDark,
-    required this.deepGreen,
+    required this.accentColor,
     required this.onPressed,
   });
 
@@ -768,59 +802,59 @@ class _MorphingLoginButton extends StatelessWidget {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               switchInCurve: Curves.easeOut,
-              child: isLoading
-                  ? Container(
-                      key: const ValueKey('loading'),
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.greenAccent : deepGreen,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: (isDark ? Colors.greenAccent : deepGreen)
-                                .withValues(alpha: 0.35),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
-                      ),
-                    )
-                  : FilledButton(
-                      key: const ValueKey('button'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor:
-                            isDark ? Colors.greenAccent : deepGreen,
-                        foregroundColor: isDark ? Colors.black : Colors.white,
-                        minimumSize: const Size(double.infinity, 54),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 0,
-                      ),
-                      onPressed: onPressed,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Masuk Sekarang',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+              child:
+                  isLoading
+                      ? Container(
+                        key: const ValueKey('loading'),
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: accentColor,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: accentColor.withValues(alpha: 0.35),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
                             ),
+                          ],
+                        ),
+                        child: const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
                           ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward_rounded, size: 18),
-                        ],
+                        ),
+                      )
+                      : FilledButton(
+                        key: const ValueKey('button'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor:
+                              Theme.of(context).colorScheme.onPrimary,
+                          minimumSize: const Size(double.infinity, 54),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          elevation: 0,
+                        ),
+                        onPressed: onPressed,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Masuk Sekarang',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.arrow_forward_rounded, size: 18),
+                          ],
+                        ),
                       ),
-                    ),
             ),
           ),
         );

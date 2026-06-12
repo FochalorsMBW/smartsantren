@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -36,7 +37,9 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000), // Slightly longer for more dramatic feel
+      duration: const Duration(
+        milliseconds: 1000,
+      ), // Slightly longer for more dramatic feel
     );
     _animation = CurvedAnimation(
       parent: _animationController,
@@ -55,15 +58,27 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
     if (_isAnimating) return;
     _isAnimating = true;
 
+    final completer = Completer<void>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      completer.complete();
+    });
+    await completer.future;
+
+    if (!mounted) {
+      _isAnimating = false;
+      return;
+    }
+
     try {
       final isDark = Theme.of(context).brightness == Brightness.dark;
       // If we are currently DARK, we are going to LIGHT -> Explosion (hole expands)
       // If we are currently LIGHT, we are going to DARK -> Implosion (light shrinks)
       _isExplosion = isDark;
 
-      final RenderRepaintBoundary? boundary = _boundaryKey.currentContext
-          ?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) {
+      final RenderRepaintBoundary? boundary =
+          _boundaryKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
+      if (boundary == null || !boundary.hasSize || boundary.debugNeedsLayout) {
         _isAnimating = false;
         return;
       }
@@ -73,7 +88,7 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
 
       final pixelRatio = MediaQuery.of(context).devicePixelRatio;
       final image = await boundary.toImage(pixelRatio: pixelRatio);
-      
+
       if (!mounted) {
         image.dispose();
         _isAnimating = false;
@@ -88,15 +103,15 @@ class SolariumThemeRevealState extends State<SolariumThemeReveal>
       });
 
       _animationController.reset();
-      
+
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        
+
         await Future.delayed(const Duration(milliseconds: 16));
-        
+
         if (mounted) {
           await _animationController.forward();
-          
+
           if (mounted) {
             setState(() {
               _oldSnapshot?.dispose();
@@ -178,7 +193,7 @@ class ButteryExplosionClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final path = Path();
-    
+
     if (isExplosion) {
       // Dark -> Light: Hole expands
       final currentRadius = maxRadius * fraction;
@@ -190,14 +205,14 @@ class ButteryExplosionClipper extends CustomClipper<Path> {
       final currentRadius = maxRadius * (1.0 - fraction);
       path.addOval(Rect.fromCircle(center: center, radius: currentRadius));
     }
-    
+
     return path;
   }
 
   @override
   bool shouldReclip(ButteryExplosionClipper oldClipper) {
-    return fraction != oldClipper.fraction || 
-           center != oldClipper.center || 
-           isExplosion != oldClipper.isExplosion;
+    return fraction != oldClipper.fraction ||
+        center != oldClipper.center ||
+        isExplosion != oldClipper.isExplosion;
   }
 }

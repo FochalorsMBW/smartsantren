@@ -1,9 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/services/secure_storage_service.dart';
 import 'core/network/api_client.dart';
+import 'core/access/app_access_policy.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
 import 'core/widgets/solarium_theme_reveal.dart';
@@ -12,23 +13,32 @@ import 'features/auth/data/repositories/auth_repository_impl.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
 import 'features/auth/presentation/cubit/auth_state.dart';
 import 'features/auth/presentation/pages/login_page.dart';
-import 'features/profile/presentation/pages/profile_settings_page.dart';
 import 'core/settings/settings_cubit.dart';
 
 import 'features/mentor/presentation/pages/mentor_dashboard_page.dart';
+import 'features/santri/presentation/pages/santri_access_archived_page.dart';
 import 'features/santri/presentation/pages/santri_dashboard_page.dart';
 import 'features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'features/admin/presentation/cubit/admin_cubit.dart';
 import 'features/mentor/data/repositories/santri_repository_impl.dart';
+import 'features/mentor/domain/repositories/santri_repository.dart';
 import 'features/santri/presentation/cubit/santri_cubit.dart';
 import 'features/notifications/presentation/cubit/notification_cubit.dart';
 import 'core/access/access_cubit.dart';
 import 'core/widgets/maintenance_page.dart';
+import 'package:provider/provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final secureStorage = SecureStorageService();
-  final authRepository = AuthRepositoryImpl(secureStorage: secureStorage);
+  final SantriRepository santriRepository = SantriRepositoryImpl();
+  if (santriRepository is SantriRepositoryImpl) {
+    await santriRepository.loadPersistedData();
+  }
+  final authRepository = AuthRepositoryImpl(
+    secureStorage: secureStorage,
+    santriRepository: santriRepository,
+  );
   final themeCubit = ThemeCubit();
   await themeCubit.loadSavedTheme();
 
@@ -53,19 +63,33 @@ void main() async {
   runApp(
     MultiRepositoryProvider(
       providers: [RepositoryProvider.value(value: apiClient)],
-      child: MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: authCubit),
-          BlocProvider.value(value: themeCubit),
-          BlocProvider.value(value: settingsCubit),
-          BlocProvider(
-            create: (_) => AdminCubit(SantriRepositoryImpl())..fetchAdminData(),
-          ),
-          BlocProvider(create: (_) => SantriCubit()..loadSantri()),
-          BlocProvider(create: (_) => NotificationCubit()..loadNotifications()),
-          BlocProvider.value(value: accessCubit),
-        ],
-        child: const SmartSantrenApp(),
+      child: ListenableProvider<SantriRepository>.value(
+        value: santriRepository,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: authCubit),
+            BlocProvider.value(value: themeCubit),
+            BlocProvider.value(value: settingsCubit),
+            BlocProvider(
+              create:
+                  (_) =>
+                      AdminCubit(santriRepository, accessCubit: accessCubit)
+                        ..fetchAdminData(),
+            ),
+            BlocProvider(
+              create:
+                  (_) => SantriCubit(
+                    repository: santriRepository,
+                    authCubit: authCubit,
+                  ),
+            ),
+            BlocProvider(
+              create: (_) => NotificationCubit()..loadNotifications(),
+            ),
+            BlocProvider.value(value: accessCubit),
+          ],
+          child: const SmartSantrenApp(),
+        ),
       ),
     ),
   );
@@ -83,17 +107,24 @@ class SmartSantrenApp extends StatelessWidget {
             return MaterialApp(
               title: 'SmartSantren',
               themeMode: themeState.mode,
-              theme: AppTheme.light,
-              darkTheme: AppTheme.dark,
+              theme: AppTheme.light(themeState.accentColor),
+              darkTheme: AppTheme.dark(themeState.accentColor),
               debugShowCheckedModeBanner: false,
+              locale: const Locale('id', 'ID'),
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
               builder: (context, child) {
                 // Apply global font scaling based on settings
                 final scaleFactor = settingsState.fontSize / 14.0;
 
                 return MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    textScaler: TextScaler.linear(scaleFactor),
-                  ),
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(scaleFactor)),
                   child: SolariumThemeReveal(
                     themeMode: themeState.mode,
                     child: child!,
@@ -107,18 +138,23 @@ class SmartSantrenApp extends StatelessWidget {
                   } else if (authState is Authenticated) {
                     return BlocBuilder<AccessCubit, AccessState>(
                       builder: (context, accessState) {
-                        final isAdmin = authState.user.role.name == 'admin';
+                        final role = authState.user.role;
+                        final isAdmin = role.name == 'admin';
                         if (accessState.maintenanceMode && !isAdmin) {
                           return const SolariumMaintenancePage();
                         }
 
                         if (isAdmin) {
                           return const AdminDashboardPage();
-                        } else if (authState.user.role.name == 'mentor') {
+                        } else if (role.name == 'mentor') {
                           return const MentorDashboardPage();
-                        } else {
+                        } else if (AppAccessPolicy.canOpenDirectSantriDashboard(
+                          role,
+                        )) {
                           return const SantriDashboardPage();
                         }
+
+                        return const SantriAccessArchivedPage();
                       },
                     );
                   }
@@ -129,88 +165,6 @@ class SmartSantrenApp extends StatelessWidget {
           },
         );
       },
-    );
-  }
-}
-
-class MainNavigationPage extends StatefulWidget {
-  const MainNavigationPage({Key? key}) : super(key: key);
-
-  @override
-  State<MainNavigationPage> createState() => _MainNavigationPageState();
-}
-
-class _MainNavigationPageState extends State<MainNavigationPage> {
-  int _currentIndex = 0;
-
-  final List<Widget> _pages = [
-    const SantriDashboardPage(),
-    const MentorDashboardPage(),
-    const AdminDashboardPage(),
-    const ProfileSettingsPage(),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Scaffold(
-      extendBody: true, // Biarkan body tembus ke bawah navigasi
-      body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.transparent,
-          border: Border(
-            top: BorderSide(
-              color:
-                  isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : Colors.grey.withValues(alpha: 0.2),
-              width: 0.5,
-            ),
-          ),
-        ),
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
-            child: NavigationBar(
-              backgroundColor:
-                  isDark
-                      ? Colors.black.withValues(alpha: 0.6)
-                      : Colors.white.withValues(alpha: 0.75), // Transparan agar blur terlihat
-              elevation: 0,
-              selectedIndex: _currentIndex,
-              onDestinationSelected: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-              },
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.school_outlined),
-                  selectedIcon: Icon(Icons.school),
-                  label: 'Santri',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.people_outline),
-                  selectedIcon: Icon(Icons.people),
-                  label: 'Mentor',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.admin_panel_settings_outlined),
-                  selectedIcon: Icon(Icons.admin_panel_settings),
-                  label: 'Admin',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
-                  label: 'Profil',
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

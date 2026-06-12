@@ -52,21 +52,50 @@ class TadarusLog {
 
 @JsonSerializable()
 class SholatRecord {
+  static const String trackingTypeWajib = 'wajib';
+  static const String trackingTypeSunnah = 'sunnah';
+
   final DateTime date;
+  @JsonKey(defaultValue: 'wajib')
+  final String trackingType;
   final bool isSubuh;
   final bool isDzuhur;
   final bool isAshar;
   final bool isMaghrib;
   final bool isIsya;
+  final bool isDhuha;
+  final bool isTahajjud;
+  final bool isWitir;
+  final bool isRawatib;
 
   SholatRecord({
     required this.date,
+    this.trackingType = trackingTypeWajib,
     this.isSubuh = false,
     this.isDzuhur = false,
     this.isAshar = false,
     this.isMaghrib = false,
     this.isIsya = false,
+    this.isDhuha = false,
+    this.isTahajjud = false,
+    this.isWitir = false,
+    this.isRawatib = false,
   });
+
+  SholatRecord.sunnah({
+    required DateTime date,
+    bool isDhuha = false,
+    bool isTahajjud = false,
+    bool isWitir = false,
+    bool isRawatib = false,
+  }) : this(
+         date: date,
+         trackingType: trackingTypeSunnah,
+         isDhuha: isDhuha,
+         isTahajjud: isTahajjud,
+         isWitir: isWitir,
+         isRawatib: isRawatib,
+       );
 
   factory SholatRecord.fromJson(Map<String, dynamic> json) =>
       _$SholatRecordFromJson(json);
@@ -97,7 +126,7 @@ class SantriModel {
   @JsonKey(defaultValue: [])
   final List<SetoranLog> history;
 
-  // Modul Tadarus
+  // Modul Tilawah. Nama class/field tetap tadarus untuk kompatibilitas data.
   @JsonKey(defaultValue: [])
   final List<TadarusLog> tadarusHistory;
 
@@ -111,7 +140,7 @@ class SantriModel {
   /// ID of the mentor assigned to this santri (null if unassigned)
   final String? mentorId;
 
-  /// Extra personalia fields (NIK, alamat, TTL, dll) — optional, editable by admin
+  /// Extra personalia fields such as address, birth data, guardian, and entry year.
   @JsonKey(defaultValue: {})
   final Map<String, String> personalia;
 

@@ -1,6 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smartsantren/core/theme/app_colors.dart';
+import 'package:smartsantren/core/theme/app_typography.dart';
 import 'package:smartsantren/core/widgets/solarium_background.dart';
 import 'package:smartsantren/core/widgets/solarium_card.dart';
 import 'package:smartsantren/features/mentor/data/models/santri_model.dart';
@@ -10,8 +12,7 @@ import 'package:smartsantren/core/utils/quran_data.dart';
 class AllSurahProgressPage extends StatefulWidget {
   final SantriModel santri;
 
-  const AllSurahProgressPage({Key? key, required this.santri})
-    : super(key: key);
+  const AllSurahProgressPage({super.key, required this.santri});
 
   @override
   State<AllSurahProgressPage> createState() => _AllSurahProgressPageState();
@@ -24,19 +25,20 @@ class _AllSurahProgressPageState extends State<AllSurahProgressPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accentColor = isDark ? Colors.greenAccent : const Color(0xFF1B5E20);
+    final accentColor = theme.colorScheme.primary;
 
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        extendBodyBehindAppBar: true,
         appBar: AppBar(
           title: Text(
             'Hafalan ${widget.santri.name}',
             style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
           ),
-          backgroundColor: Colors.transparent,
+          backgroundColor: AppColors.glassPanel(isDark),
           elevation: 0,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
           foregroundColor: isDark ? Colors.white : Colors.black87,
           flexibleSpace: ClipRect(
             child: BackdropFilter(
@@ -52,8 +54,8 @@ class _AllSurahProgressPageState extends State<AllSurahProgressPage> {
               fontWeight: FontWeight.bold,
             ),
             tabs: const [
-              Tab(text: 'Tuntas'),
               Tab(text: 'Proses'),
+              Tab(text: 'Tuntas'),
               Tab(text: 'Belum'),
             ],
           ),
@@ -65,27 +67,34 @@ class _AllSurahProgressPageState extends State<AllSurahProgressPage> {
               children: [
                 // Search Bar
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-                  child: SolariumCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    margin: EdgeInsets.zero,
-                    borderRadius: 16,
-                    isLiquid: true,
-                    child: TextField(
-                      onChanged: (val) => setState(() => _searchQuery = val),
-                      style: GoogleFonts.plusJakartaSans(
-                        color: isDark ? Colors.white : Colors.black87,
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                  child: TextField(
+                    onChanged: (val) => setState(() => _searchQuery = val),
+                    style: AppTypography.bodyMedium(isDark: isDark),
+                    decoration: InputDecoration(
+                      hintText: 'Cari nama atau nomor surah...',
+                      hintStyle: AppTypography.bodyMedium(
+                        color: AppColors.textTertiary(isDark),
                       ),
-                      decoration: InputDecoration(
-                        hintText: 'Cari Nama Surah...',
-                        hintStyle: GoogleFonts.plusJakartaSans(
-                          color: Colors.grey,
+                      prefixIcon: Icon(Icons.search, color: accentColor),
+                      filled: true,
+                      fillColor: AppColors.surfaceControl(isDark),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide(
+                          color: AppColors.borderSubtle(isDark),
                         ),
-                        prefixIcon: Icon(Icons.search, color: accentColor),
-                        filled: true,
-                        fillColor: Colors.transparent,
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide(
+                          color: AppColors.borderSubtle(isDark),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide(color: accentColor, width: 1.4),
                       ),
                     ),
                   ),
@@ -94,8 +103,18 @@ class _AllSurahProgressPageState extends State<AllSurahProgressPage> {
                 Expanded(
                   child: TabBarView(
                     children: [
-                      _buildSurahList(context, 0, isDark, accentColor), // Tuntas
-                      _buildSurahList(context, 1, isDark, accentColor), // Proses
+                      _buildSurahList(
+                        context,
+                        1,
+                        isDark,
+                        accentColor,
+                      ), // Proses
+                      _buildSurahList(
+                        context,
+                        0,
+                        isDark,
+                        accentColor,
+                      ), // Tuntas
                       _buildSurahList(context, 2, isDark, accentColor), // Belum
                     ],
                   ),
@@ -187,14 +206,19 @@ class _AllSurahProgressPageState extends State<AllSurahProgressPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      surah.name,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
+                    Expanded(
+                      child: Text(
+                        surah.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : Colors.black87,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 12),
                     Text(
                       isDone
                           ? 'Selesai'
@@ -219,7 +243,7 @@ class _AllSurahProgressPageState extends State<AllSurahProgressPage> {
                       decoration: BoxDecoration(
                         color:
                             isDark
-                                ? Colors.white.withOpacity(0.05)
+                                ? Colors.white.withValues(alpha: 0.05)
                                 : Colors.grey.shade100,
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -242,7 +266,7 @@ class _AllSurahProgressPageState extends State<AllSurahProgressPage> {
                                           color: (isDone
                                                   ? Colors.green
                                                   : Colors.orange)
-                                              .withOpacity(0.3),
+                                              .withValues(alpha: 0.3),
                                           blurRadius: 4,
                                           offset: const Offset(0, 2),
                                         ),
@@ -272,16 +296,17 @@ class _AllSurahProgressPageState extends State<AllSurahProgressPage> {
                                 Container(
                                   alignment: Alignment.centerRight,
                                   padding: const EdgeInsets.only(right: 8),
-                                  child: displayProgress > 0.15
-                                      ? Text(
-                                        '$percent%',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                      : null,
+                                  child:
+                                      displayProgress > 0.15
+                                          ? Text(
+                                            '$percent%',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                          : null,
                                 ),
                               ],
                             ),

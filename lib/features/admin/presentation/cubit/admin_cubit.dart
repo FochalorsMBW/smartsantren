@@ -79,6 +79,10 @@ class AdminLoaded extends AdminState {
   final int totalAdminCount;
   final int totalMentorCount;
   final int totalSantriCount;
+  final int unassignedSantriCount;
+  final int pendingApprovalCount;
+  final int recordsNeedCheckCount;
+  final int mentorLoadAttentionCount;
   final String searchQuery;
   final bool isSearching;
   final String selectedGender;
@@ -100,6 +104,10 @@ class AdminLoaded extends AdminState {
     this.totalAdminCount = 0,
     this.totalMentorCount = 0,
     this.totalSantriCount = 0,
+    this.unassignedSantriCount = 0,
+    this.pendingApprovalCount = 0,
+    this.recordsNeedCheckCount = 0,
+    this.mentorLoadAttentionCount = 0,
     this.searchQuery = '',
     this.isSearching = false,
     this.selectedGender = 'Semua',
@@ -125,6 +133,10 @@ class AdminLoaded extends AdminState {
     int? totalAdminCount,
     int? totalMentorCount,
     int? totalSantriCount,
+    int? unassignedSantriCount,
+    int? pendingApprovalCount,
+    int? recordsNeedCheckCount,
+    int? mentorLoadAttentionCount,
     String? searchQuery,
     bool? isSearching,
     String? selectedGender,
@@ -146,6 +158,13 @@ class AdminLoaded extends AdminState {
       totalAdminCount: totalAdminCount ?? this.totalAdminCount,
       totalMentorCount: totalMentorCount ?? this.totalMentorCount,
       totalSantriCount: totalSantriCount ?? this.totalSantriCount,
+      unassignedSantriCount:
+          unassignedSantriCount ?? this.unassignedSantriCount,
+      pendingApprovalCount: pendingApprovalCount ?? this.pendingApprovalCount,
+      recordsNeedCheckCount:
+          recordsNeedCheckCount ?? this.recordsNeedCheckCount,
+      mentorLoadAttentionCount:
+          mentorLoadAttentionCount ?? this.mentorLoadAttentionCount,
       searchQuery: searchQuery ?? this.searchQuery,
       isSearching: isSearching ?? this.isSearching,
       selectedGender: selectedGender ?? this.selectedGender,
@@ -169,6 +188,10 @@ class AdminLoaded extends AdminState {
     return totalSantriCount == other.totalSantriCount &&
         totalMentorCount == other.totalMentorCount &&
         totalAdminCount == other.totalAdminCount &&
+        unassignedSantriCount == other.unassignedSantriCount &&
+        pendingApprovalCount == other.pendingApprovalCount &&
+        recordsNeedCheckCount == other.recordsNeedCheckCount &&
+        mentorLoadAttentionCount == other.mentorLoadAttentionCount &&
         searchQuery == other.searchQuery &&
         isSearching == other.isSearching &&
         selectedGender == other.selectedGender &&
@@ -201,6 +224,10 @@ class AdminLoaded extends AdminState {
     totalSantriCount,
     totalMentorCount,
     totalAdminCount,
+    unassignedSantriCount,
+    pendingApprovalCount,
+    recordsNeedCheckCount,
+    mentorLoadAttentionCount,
     searchQuery,
     isSearching,
     selectedGender,
@@ -241,6 +268,8 @@ class AdminCubit extends Cubit<AdminState> {
   AdminCubit(this.repository, {this.accessCubit}) : super(AdminInitial()) {
     repository.addListener(_onRepositoryChanged);
   }
+
+  String? get lastTemporaryPassword => repository.lastTemporaryPassword;
 
   void _onRepositoryChanged() {
     final current = state is AdminLoaded ? state as AdminLoaded : null;
@@ -304,7 +333,7 @@ class AdminCubit extends Cubit<AdminState> {
     emit(AdminLoading());
     await Future.delayed(const Duration(milliseconds: 50));
     try {
-      repository.addUser(newUser, initialTarget: initialTarget);
+      await repository.createUser(newUser, initialTarget: initialTarget);
       emit(_applyFilterAndSort(repository.users, repository.santris, null));
       refreshSantriDirectory(limit: 40);
       refreshMentorDirectory(limit: 20);
@@ -805,9 +834,9 @@ class AdminCubit extends Cubit<AdminState> {
         });
 
     final fullMentors = users.where((u) => u.role == UserRole.mentor).toList();
-    final totalAdminCount = users.where((u) => u.role == UserRole.admin).length;
-    final totalMentorCount = fullMentors.length;
-    final totalSantriCount = santris.length;
+    final totalAdminCount = repository.totalAdminCount;
+    final totalMentorCount = repository.totalMentorCount;
+    final totalSantriCount = repository.totalSantriCount;
     final approvals = repository.approvalRequests;
     final dataSignature = _dataSignature(users, santris, approvals);
 
@@ -818,6 +847,10 @@ class AdminCubit extends Cubit<AdminState> {
       totalAdminCount: totalAdminCount,
       totalMentorCount: totalMentorCount,
       totalSantriCount: totalSantriCount,
+      unassignedSantriCount: repository.unassignedSantriCount,
+      pendingApprovalCount: repository.pendingApprovalCount,
+      recordsNeedCheckCount: repository.recordsNeedCheckCount,
+      mentorLoadAttentionCount: repository.mentorLoadAttentionCount,
       searchQuery: searchQuery,
       isSearching: isSearching,
       selectedGender: selectedGender,
@@ -949,34 +982,56 @@ class AdminCubit extends Cubit<AdminState> {
     ]);
   }
 
-  void updateSantriPersonalia(String santriId, Map<String, String> personalia) {
-    repository.updateSantriPersonalia(santriId, personalia);
+  Future<void> updateSantriPersonalia(
+    String santriId,
+    Map<String, String> personalia,
+  ) async {
+    await repository.saveSantriPersonalia(santriId, personalia);
   }
 
-  bool updateUserPersonalia(String userId, Map<String, String> personalia) {
+  Future<bool> updateUserPersonalia(
+    String userId,
+    Map<String, String> personalia,
+  ) async {
     if (personalia.containsKey('password') && !_canResetPasswords()) {
       return false;
     }
-    repository.updateUserPersonalia(userId, personalia);
-    return true;
-  }
-
-  void deleteSantri(String santriId) {
-    repository.deleteSantri(santriId);
-  }
-
-  void deleteUser(String userId) {
-    repository.deleteUser(userId);
-  }
-
-  void assignSantri(String santriId, String? mentorId) {
-    repository.assignSantri(santriId, mentorId);
-  }
-
-  bool approveApprovalRequest(String requestId, {String? note}) {
     try {
-      repository.approveApprovalRequest(
+      await repository.saveUserPersonalia(userId, personalia);
+      return true;
+    } catch (e) {
+      emit(AdminError(e.toString()));
+      return false;
+    }
+  }
+
+  Future<String?> resetMentorPassword(String userId) async {
+    if (!_canResetPasswords()) return null;
+    try {
+      return await repository.resetMentorPassword(userId);
+    } catch (e) {
+      emit(AdminError(e.toString()));
+      return null;
+    }
+  }
+
+  Future<void> deleteSantri(String santriId) async {
+    await repository.removeSantri(santriId);
+  }
+
+  Future<void> deleteUser(String userId) async {
+    await repository.removeUser(userId);
+  }
+
+  Future<void> assignSantri(String santriId, String? mentorId) async {
+    await repository.saveAssignment(santriId, mentorId);
+  }
+
+  Future<bool> approveApprovalRequest(String requestId, {String? note}) async {
+    try {
+      await repository.decideApproval(
         requestId,
+        approve: true,
         approverId: 'admin',
         approverName: 'Admin Pusat',
         note: note,
@@ -988,10 +1043,11 @@ class AdminCubit extends Cubit<AdminState> {
     }
   }
 
-  bool rejectApprovalRequest(String requestId, {String? note}) {
+  Future<bool> rejectApprovalRequest(String requestId, {String? note}) async {
     try {
-      repository.rejectApprovalRequest(
+      await repository.decideApproval(
         requestId,
+        approve: false,
         approverId: 'admin',
         approverName: 'Admin Pusat',
         note: note,

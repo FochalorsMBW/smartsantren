@@ -1,11 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import '../services/secure_storage_service.dart';
+import 'api_exception.dart';
 
 /// Centralized API Client for the application (Clean Architecture Data Layer)
 class ApiClient {
-  static const String baseUrl =
-      'https://api.smartsantren.example.com/v1'; // Gantilah dengan URL riil Anda
+  static const String configuredBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: '',
+  );
+  static String get baseUrl =>
+      configuredBaseUrl.isEmpty
+          ? 'http://127.0.0.1:8000/api/v1'
+          : configuredBaseUrl;
   static const int connectTimeout = 15000;
   static const int receiveTimeout = 15000;
 
@@ -14,6 +21,13 @@ class ApiClient {
   final VoidCallback? onUnauthorized;
 
   ApiClient({required this.secureStorage, this.onUnauthorized}) {
+    if (kReleaseMode &&
+        (configuredBaseUrl.isEmpty ||
+            configuredBaseUrl.contains('example.com'))) {
+      throw StateError(
+        'API_BASE_URL wajib diisi untuk build release SmartSantren.',
+      );
+    }
     BaseOptions options = BaseOptions(
       baseUrl: baseUrl,
       connectTimeout: const Duration(milliseconds: connectTimeout),
@@ -50,7 +64,15 @@ class ApiClient {
             await secureStorage.deleteAll();
             onUnauthorized?.call();
           }
-          return handler.next(e);
+          return handler.reject(
+            DioException(
+              requestOptions: e.requestOptions,
+              response: e.response,
+              type: e.type,
+              error: ApiException.fromDio(e),
+              message: ApiException.fromDio(e).message,
+            ),
+          );
         },
       ),
     );
@@ -69,4 +91,16 @@ class ApiClient {
 
   /// Expose the configured Dio instance
   Dio get instance => _dio;
+
+  static ApiException normalizeError(Object error) {
+    if (error is ApiException) return error;
+    if (error is DioException) {
+      if (error.error is ApiException) return error.error! as ApiException;
+      return ApiException.fromDio(error);
+    }
+    return ApiException(
+      type: ApiFailureType.unknown,
+      message: error.toString(),
+    );
+  }
 }

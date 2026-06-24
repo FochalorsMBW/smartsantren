@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/services/secure_storage_service.dart';
+import 'core/services/operational_storage_migration.dart';
 import 'core/network/api_client.dart';
 import 'core/access/app_access_policy.dart';
 import 'core/theme/app_theme.dart';
@@ -13,31 +14,54 @@ import 'features/auth/data/repositories/auth_repository_impl.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
 import 'features/auth/presentation/cubit/auth_state.dart';
 import 'features/auth/presentation/pages/login_page.dart';
+import 'features/auth/presentation/pages/forced_password_change_page.dart';
 import 'core/settings/settings_cubit.dart';
+import 'core/settings/system_settings_repository.dart';
 
 import 'features/mentor/presentation/pages/mentor_dashboard_page.dart';
 import 'features/santri/presentation/pages/santri_access_archived_page.dart';
 import 'features/santri/presentation/pages/santri_dashboard_page.dart';
 import 'features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'features/admin/presentation/cubit/admin_cubit.dart';
-import 'features/mentor/data/repositories/santri_repository_impl.dart';
+import 'features/admin/data/repositories/admin_repository.dart';
+import 'features/mentor/data/repositories/api_santri_repository.dart';
+import 'features/mentor/data/repositories/mentor_repository.dart';
 import 'features/mentor/domain/repositories/santri_repository.dart';
 import 'features/santri/presentation/cubit/santri_cubit.dart';
 import 'features/notifications/presentation/cubit/notification_cubit.dart';
+import 'features/notifications/data/repositories/activity_repository.dart';
 import 'core/access/access_cubit.dart';
 import 'core/widgets/maintenance_page.dart';
 import 'package:provider/provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await OperationalStorageMigration.run();
   final secureStorage = SecureStorageService();
-  final SantriRepository santriRepository = SantriRepositoryImpl();
-  if (santriRepository is SantriRepositoryImpl) {
-    await santriRepository.loadPersistedData();
-  }
+  late final AuthCubit authCubit;
+  final apiClient = ApiClient(
+    secureStorage: secureStorage,
+    onUnauthorized: () {
+      authCubit.expireSession();
+    },
+  );
+  final adminRepository = AdminRepository(apiClient);
+  final mentorRepository = MentorRepository(apiClient);
+  final activityRepository = ActivityRepository(apiClient);
+  final systemSettingsRepository = SystemSettingsRepository(apiClient);
+  final SantriRepository santriRepository = ApiSantriRepository(
+    adminRepository: adminRepository,
+    mentorRepository: mentorRepository,
+    secureStorage: secureStorage,
+  );
+  final accessCubit = AccessCubit(
+    secureStorage,
+    systemSettingsRepository: systemSettingsRepository,
+  );
+  await accessCubit.init();
   final authRepository = AuthRepositoryImpl(
     secureStorage: secureStorage,
-    santriRepository: santriRepository,
+    apiClient: apiClient,
   );
   final themeCubit = ThemeCubit();
   await themeCubit.loadSavedTheme();
@@ -45,24 +69,22 @@ void main() async {
   final settingsCubit = SettingsCubit();
   await settingsCubit.loadSettings();
 
-  final authCubit = AuthCubit(
+  authCubit = AuthCubit(
     authRepository: authRepository,
     secureStorage: secureStorage,
+    santriRepository: santriRepository,
+    accessCubit: accessCubit,
   )..checkAuthStatus();
-
-  final apiClient = ApiClient(
-    secureStorage: secureStorage,
-    onUnauthorized: () {
-      authCubit.logout();
-    },
-  );
-
-  final accessCubit = AccessCubit(secureStorage);
-  await accessCubit.init();
 
   runApp(
     MultiRepositoryProvider(
-      providers: [RepositoryProvider.value(value: apiClient)],
+      providers: [
+        RepositoryProvider.value(value: apiClient),
+        RepositoryProvider.value(value: adminRepository),
+        RepositoryProvider.value(value: mentorRepository),
+        RepositoryProvider.value(value: activityRepository),
+        RepositoryProvider.value(value: systemSettingsRepository),
+      ],
       child: ListenableProvider<SantriRepository>.value(
         value: santriRepository,
         child: MultiBlocProvider(
@@ -84,7 +106,10 @@ void main() async {
                   ),
             ),
             BlocProvider(
-              create: (_) => NotificationCubit()..loadNotifications(),
+              create:
+                  (_) =>
+                      NotificationCubit(activityRepository: activityRepository)
+                        ..loadNotifications(),
             ),
             BlocProvider.value(value: accessCubit),
           ],
@@ -136,6 +161,10 @@ class SmartSantrenApp extends StatelessWidget {
                   if (authState is AuthInitial || authState is AuthLoading) {
                     return const SolariumSplashScreen();
                   } else if (authState is Authenticated) {
+                    if (authState.user.personalia['mustChangePassword'] ==
+                        'true') {
+                      return const ForcedPasswordChangePage();
+                    }
                     return BlocBuilder<AccessCubit, AccessState>(
                       builder: (context, accessState) {
                         final role = authState.user.role;

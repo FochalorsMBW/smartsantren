@@ -267,14 +267,15 @@ List<Widget> buildDaftarBimbinganSlivers({
                                   builder:
                                       (_) =>
                                           MentorProgressDialog(santri: santri),
-                                ).then((result) {
+                                ).then((result) async {
                                   if (result != null && context.mounted) {
-                                    final success = context
+                                    final success = await context
                                         .read<MentorCubit>()
                                         .updateSantriProgress(
                                           santri.id,
                                           result,
                                         );
+                                    if (!context.mounted) return;
                                     if (!success) {
                                       SolariumToast.showError(
                                         context,

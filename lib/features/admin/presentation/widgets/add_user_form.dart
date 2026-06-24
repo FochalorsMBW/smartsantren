@@ -12,6 +12,7 @@ import '../cubit/admin_cubit.dart';
 import '../../../../core/widgets/solarium_card.dart';
 import '../../../../core/widgets/solarium_date_picker.dart';
 import '../../../../core/widgets/solarium_toast.dart';
+import '../../../../core/widgets/temporary_password_dialog.dart';
 import 'west_sumatra_regions.dart';
 
 class AddUserFormDialog extends StatefulWidget {
@@ -186,7 +187,22 @@ class _AddUserFormDialogState extends State<AddUserFormDialog> {
               : '${newUser.name} telah berhasil ditambahkan sebagai data santri.',
     );
     HapticFeedback.mediumImpact();
-    SolariumToast.showSuccess(context, '${newUser.name} berhasil didaftarkan');
+    final temporaryPassword = context.read<AdminCubit>().lastTemporaryPassword;
+    if (newUser.role == UserRole.mentor &&
+        temporaryPassword != null &&
+        temporaryPassword.isNotEmpty) {
+      await showTemporaryPasswordDialog(
+        context,
+        accountName: newUser.name,
+        password: temporaryPassword,
+      );
+      if (!mounted) return;
+    } else {
+      SolariumToast.showSuccess(
+        context,
+        '${newUser.name} berhasil didaftarkan',
+      );
+    }
     Navigator.of(context).pop();
   }
 

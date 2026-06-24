@@ -35,4 +35,11 @@ abstract class AuthRepository {
 
   /// Checks if a user is currently logged in (cached token validation).
   Future<Either<Exception, User>> checkLoggedInStatus();
+
+  Future<Either<Exception, User>> updateProfile(Map<String, dynamic> data);
+
+  Future<Either<Exception, void>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
 }

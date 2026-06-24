@@ -1,152 +1,200 @@
 import 'dart:convert';
 
 import 'package:dartz/dartz.dart';
-import '../../domain/repositories/auth_repository.dart';
-import '../../data/models/user_model.dart';
+
+import '../../../../core/network/api_client.dart';
 import '../../../../core/services/secure_storage_service.dart';
-import '../../../mentor/domain/repositories/santri_repository.dart';
+import '../../domain/repositories/auth_repository.dart';
+import '../dtos/api_user_dto.dart';
+import '../models/user_model.dart';
 import '../../../mentor/data/repositories/santri_repository_impl.dart';
+import '../../../mentor/domain/repositories/santri_repository.dart';
 
-/// Implementation of the [AuthRepository].
-/// This class resides in the [Data Layer] to coordinate between local and remote data sources.
 class AuthRepositoryImpl implements AuthRepository {
-  final SecureStorageService secureStorage;
-  final SantriRepository santriRepository;
-  static const _mockJwt = 'mock-smartsantren-session-token';
+  AuthRepositoryImpl({
+    required this.secureStorage,
+    this.apiClient,
+    SantriRepository? santriRepository,
+  }) : santriRepository = santriRepository ?? SantriRepositoryImpl();
 
-  static const Map<String, String> _emailAliases = {
+  final SecureStorageService secureStorage;
+  final ApiClient? apiClient;
+  final SantriRepository santriRepository;
+
+  static const _mockJwt = 'mock-smartsantren-session-token';
+  static const _emailAliases = {
     'admin@smartsantren.com': 'admin@smartsantren.id',
     'mentor@smartsantren.com': 'demo_mentor@smartsantren.id',
     'mentor@smartsantren.id': 'demo_mentor@smartsantren.id',
     'santri@smartsantren.com': 'santri@smartsantren.id',
   };
 
-  AuthRepositoryImpl({
-    required this.secureStorage,
-    SantriRepository? santriRepository,
-  }) : santriRepository = santriRepository ?? SantriRepositoryImpl();
-
   @override
   Future<Either<Exception, User>> login(String email, String password) async {
+    if (apiClient == null) return _localLogin(email, password);
     try {
-      final normalizedEmail = _normalizeEmail(email);
-      final normalizedPassword = password.trim();
-
-      if (normalizedEmail.isEmpty || normalizedPassword.isEmpty) {
-        return Left(Exception('Email dan password wajib diisi'));
+      final response = await apiClient!.instance.post<Map<String, dynamic>>(
+        '/auth/login',
+        data: {'email': email.trim().toLowerCase(), 'password': password},
+      );
+      final data = response.data ?? const <String, dynamic>{};
+      final token = data['token'] as String? ?? '';
+      if (token.isEmpty) {
+        throw const FormatException('Server tidak mengembalikan token.');
       }
-
-      final userMatch = _findUserByEmail(normalizedEmail);
-      if (userMatch == null) {
-        return Left(Exception('Email tidak terdaftar'));
-      }
-
-      if (!_isValidMockPassword(userMatch, normalizedPassword)) {
-        return Left(Exception('Email atau password salah'));
-      }
-
-      return Right(_toDomainUser(userMatch, token: _mockJwt));
-    } catch (e) {
-      return Left(Exception('Login Failed: ${e.toString()}'));
-    }
-  }
-
-  @override
-  Future<Either<Exception, User>> biometricLogin() async {
-    try {
-      return await checkLoggedInStatus();
-    } catch (e) {
-      return Left(Exception('Biometric Error: ${e.toString()}'));
-    }
-  }
-
-  @override
-  Future<Either<Exception, void>> logout() async {
-    try {
-      return Right(null);
-    } catch (e) {
-      return Left(Exception('Logout failed'));
+      return Right(_mapUser(data['user'], token, data));
+    } catch (error) {
+      return Left(ApiClient.normalizeError(error));
     }
   }
 
   @override
   Future<Either<Exception, User>> checkLoggedInStatus() async {
+    if (apiClient == null) return _localCheckLoggedInStatus();
     try {
       final token = await secureStorage.getToken();
-      final currentUserJson = await secureStorage.getCurrentUserJson();
-      final roleName = await secureStorage.getUserRole();
-
       if (token == null || token.isEmpty) {
-        return Left(Exception('No user session found'));
+        return Left(Exception('Sesi tidak tersedia.'));
       }
-
-      if (currentUserJson != null && currentUserJson.isNotEmpty) {
-        final decoded = jsonDecode(currentUserJson) as Map<String, dynamic>;
-        final currentUser = UserModel.fromJson(decoded);
-
-        // Always try to sync with repository version to pick up changes
-        final repoUser = _findUserByEmail(currentUser.email ?? '');
-        if (repoUser != null) {
-          return Right(_toDomainUser(repoUser, token: token));
-        }
-
-        return Right(_toDomainUser(currentUser, token: token));
-      }
-
-      UserRole role = UserRole.santri;
-      if (roleName == 'admin') role = UserRole.admin;
-      if (roleName == 'mentor') role = UserRole.mentor;
-
-      final fallbackUser = santriRepository.users.firstWhere(
-        (u) => u.role == role,
-        orElse: () => santriRepository.users.first,
+      final response = await apiClient!.instance.get<Map<String, dynamic>>(
+        '/auth/me',
       );
-
-      return Right(_toDomainUser(fallbackUser, token: token));
-    } catch (e) {
-      return Left(Exception('No user session found'));
+      final data = response.data ?? const <String, dynamic>{};
+      return Right(_mapUser(data['user'], token, data));
+    } catch (error) {
+      return Left(ApiClient.normalizeError(error));
     }
   }
 
-  User _toDomainUser(UserModel user, {required String token}) {
-    return User(
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      token: token,
-      personalia: user.personalia,
-    );
+  @override
+  Future<Either<Exception, void>> logout() async {
+    if (apiClient == null) return const Right(null);
+    try {
+      await apiClient!.instance.post<void>('/auth/logout');
+      return const Right(null);
+    } catch (error) {
+      return Left(ApiClient.normalizeError(error));
+    }
   }
 
-  String _normalizeEmail(String email) {
-    final normalized = email.trim().toLowerCase();
-    return _emailAliases[normalized] ?? normalized;
+  @override
+  Future<Either<Exception, User>> biometricLogin() async {
+    return checkLoggedInStatus();
   }
 
-  UserModel? _findUserByEmail(String email) {
+  @override
+  Future<Either<Exception, User>> updateProfile(
+    Map<String, dynamic> data,
+  ) async {
+    if (apiClient == null) {
+      final token = await secureStorage.getToken() ?? _mockJwt;
+      final encoded = await secureStorage.getCurrentUserJson();
+      if (encoded == null) return Left(Exception('Sesi tidak tersedia.'));
+      final current = UserModel.fromJson(jsonDecode(encoded));
+      final personalia = <String, String>{
+        ...current.personalia,
+        if (data['metadata'] is Map)
+          for (final entry in (data['metadata'] as Map).entries)
+            entry.key.toString(): entry.value?.toString() ?? '',
+      };
+      final updated = UserModel(
+        id: current.id,
+        name: data['name']?.toString() ?? current.name,
+        email: current.email,
+        role: current.role,
+        personalia: personalia,
+      );
+      santriRepository.updateUserPersonalia(updated.id, {
+        'name': updated.name,
+        ...personalia,
+      });
+      return Right(_domainFromModel(updated, token));
+    }
+    try {
+      final token = await secureStorage.getToken() ?? '';
+      final response = await apiClient!.instance.patch<Map<String, dynamic>>(
+        '/auth/profile',
+        data: data,
+      );
+      return Right(
+        _mapUser(response.data?['user'], token, const <String, dynamic>{}),
+      );
+    } catch (error) {
+      return Left(ApiClient.normalizeError(error));
+    }
+  }
+
+  @override
+  Future<Either<Exception, void>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (apiClient == null) return const Right(null);
+    try {
+      await apiClient!.instance.post<void>(
+        '/auth/change-password',
+        data: {
+          'current_password': currentPassword,
+          'password': newPassword,
+          'password_confirmation': newPassword,
+        },
+      );
+      return const Right(null);
+    } catch (error) {
+      return Left(ApiClient.normalizeError(error));
+    }
+  }
+
+  User _mapUser(Object? rawUser, String token, Map<String, dynamic> envelope) {
+    return ApiUserDto.fromEnvelope(rawUser, envelope).toDomain(token);
+  }
+
+  Future<Either<Exception, User>> _localLogin(
+    String email,
+    String password,
+  ) async {
+    final normalized =
+        _emailAliases[email.trim().toLowerCase()] ?? email.trim().toLowerCase();
+    UserModel? match;
     for (final user in santriRepository.users) {
-      if ((user.email ?? '').toLowerCase() == email.toLowerCase()) {
-        return user;
+      if ((user.email ?? '').toLowerCase() == normalized) {
+        match = user;
+        break;
       }
     }
-    return null;
+    if (match == null) return Left(Exception('Email tidak terdaftar'));
+    final valid =
+        password == 'password123' ||
+        switch (match.role) {
+          UserRole.admin => password == 'admin123',
+          UserRole.mentor => password == 'mentor123',
+          UserRole.santri => password == 'santri123',
+        };
+    if (!valid) return Left(Exception('Email atau password salah'));
+    return Right(_domainFromModel(match, _mockJwt));
   }
 
-  bool _isValidMockPassword(UserModel user, String password) {
-    final savedPassword = user.personalia['password'];
-    if (savedPassword != null && savedPassword.isNotEmpty) {
-      return savedPassword == password;
+  Future<Either<Exception, User>> _localCheckLoggedInStatus() async {
+    final token = await secureStorage.getToken();
+    final encoded = await secureStorage.getCurrentUserJson();
+    if (token == null || encoded == null) {
+      return Left(Exception('Sesi tidak tersedia.'));
     }
-
-    if (password == 'password123') {
-      return true;
+    try {
+      return Right(
+        _domainFromModel(UserModel.fromJson(jsonDecode(encoded)), token),
+      );
+    } catch (_) {
+      return Left(Exception('Sesi tidak tersedia.'));
     }
-
-    return switch (user.role) {
-      UserRole.admin => password == 'admin123',
-      UserRole.mentor => password == 'mentor123',
-      UserRole.santri => password == 'santri123',
-    };
   }
+
+  User _domainFromModel(UserModel user, String token) => User(
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    token: token,
+    personalia: user.personalia,
+  );
 }

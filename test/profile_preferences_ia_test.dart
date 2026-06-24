@@ -132,52 +132,48 @@ void main() {
     await harness.dispose();
   });
 
-  testWidgets('Preferensi bantuan dan changelog membuka halaman statis', (
-    tester,
-  ) async {
-    final harness = await _pumpHarness(
-      tester,
-      const AppPreferencesPage(),
-      authenticated: false,
-    );
+  testWidgets(
+    'Preferensi bantuan tersedia dan tentang aplikasi tetap ringkas',
+    (tester) async {
+      final harness = await _pumpHarness(
+        tester,
+        const AppPreferencesPage(),
+        authenticated: false,
+      );
 
-    await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.scrollUntilVisible(
-      find.text('Pusat Bantuan'),
-      260,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Pusat Bantuan'));
-    await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Pusat Bantuan'),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Pusat Bantuan'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Pusat Bantuan'), findsOneWidget);
-    expect(
-      find.text('Akun santri dibuat dan dikelola oleh admin atau mentor.'),
-      findsOneWidget,
-    );
+      expect(find.text('Pusat Bantuan'), findsOneWidget);
+      expect(
+        find.text('Akun santri dibuat dan dikelola oleh admin atau mentor.'),
+        findsOneWidget,
+      );
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('Lihat Changelog Penuh'),
-      360,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Lihat Changelog Penuh'));
-    await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('TENTANG APLIKASI'),
+        360,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('SmartSantren'), findsOneWidget);
+      expect(find.text('Versi 2.1.5'), findsOneWidget);
+      expect(find.text('Dibuat untuk modernisasi pesantren'), findsNothing);
+      expect(find.textContaining('Terbaru:'), findsNothing);
+      expect(find.text('Lihat Changelog Penuh'), findsNothing);
 
-    expect(find.text('Changelog SmartSantren'), findsOneWidget);
-    expect(
-      find.text(
-        'Akses santri langsung diarsipkan mengikuti kebijakan zero gadget.',
-      ),
-      findsOneWidget,
-    );
-
-    await harness.dispose();
-  });
+      await harness.dispose();
+    },
+  );
 }
 
 Future<_Harness> _pumpHarness(

@@ -69,7 +69,7 @@ class MentorDashboardPage extends StatefulWidget {
 class _MentorDashboardPageState extends State<MentorDashboardPage> {
   late MentorCubit _mentorCubit;
   String _activeMenu = 'Overview';
-  String _laporanSegment = 'mingguan';
+  String _laporanSegment = 'tindak_lanjut';
   String _penerimaanFilterPeriod = 'semua';
   String? _penerimaanFilterSantriId;
   String _penerimaanFilterType = 'semua';
@@ -491,6 +491,14 @@ class _MentorDashboardView extends StatelessWidget {
           onLaporanSegmentChanged: onLaporanSegmentChanged,
           isExporting: isExportingMentorReport,
           onExportPdf: () => onExportMentorReport(santriList),
+          onOpenSantriDetail:
+              (santri) => pushSolariumPage(
+                context,
+                BlocProvider.value(
+                  value: context.read<MentorCubit>(),
+                  child: SantriDetailPage(santri: santri),
+                ),
+              ),
         );
       case 'Settings':
         return [
@@ -692,14 +700,15 @@ class _MentorDashboardView extends StatelessWidget {
                                             (_) => MentorProgressDialog(
                                               santri: santri,
                                             ),
-                                      ).then((result) {
+                                      ).then((result) async {
                                         if (result != null && context.mounted) {
-                                          final success = context
+                                          final success = await context
                                               .read<MentorCubit>()
                                               .updateSantriProgress(
                                                 santri.id,
                                                 result,
                                               );
+                                          if (!context.mounted) return;
                                           if (!success) {
                                             SolariumToast.showError(
                                               context,

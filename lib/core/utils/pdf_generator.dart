@@ -474,6 +474,10 @@ class PdfGenerator {
     final reportContact = _cleanReportValue(pondokContact);
     final printedAt = generatedAt ?? DateTime.now();
     final logoImage = loadLogo ? await _loadReportLogoImage() : null;
+    final summaries =
+        santris
+            .map((santri) => _buildMentorReportSummary(santri, printedAt))
+            .toList();
 
     final titleStyle = pw.TextStyle(
       fontSize: 22,
@@ -549,18 +553,36 @@ class PdfGenerator {
                   _buildSummaryBox(
                     'Total Santri Bimbingan',
                     santris.length.toString(),
+                    width: 115,
                   ),
                   _buildSummaryBox(
                     'Rata-rata Hafalan',
                     '${_calculateAverageProgress(santris)}%',
+                    width: 115,
                   ),
                   _buildSummaryBox(
-                    'Total Setoran',
-                    _totalSetoran(santris).toString(),
+                    'Setoran 7 Hari',
+                    summaries
+                        .fold<int>(0, (sum, item) => sum + item.setoran7Hari)
+                        .toString(),
+                    width: 115,
+                  ),
+                  _buildSummaryBox(
+                    'Perlu Tindak Lanjut',
+                    summaries
+                        .where((item) => item.needsFollowUp)
+                        .length
+                        .toString(),
+                    width: 115,
                   ),
                 ],
               ),
               pw.SizedBox(height: 20),
+              pw.Text(
+                'Rekap ini membaca catatan 7 hari terakhir, bukan penilaian kualitas ibadah santri.',
+                style: pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+              ),
+              pw.SizedBox(height: 12),
               pw.Text(
                 'Detail per Santri',
                 style: pw.TextStyle(
@@ -573,22 +595,25 @@ class PdfGenerator {
                 headers: [
                   'No',
                   'Nama',
-                  'Target',
-                  'Progress (%)',
-                  'Setoran',
-                  'Keterisian Sholat (%)',
-                  'Keterisian Tilawah (%)',
+                  'Target Aktif',
+                  'Hafalan',
+                  'Setoran 7 Hari',
+                  'Tilawah 7 Hari',
+                  'Sholat 7 Hari',
+                  'Tindak Lanjut',
                 ],
-                data: List<List<String>>.generate(santris.length, (i) {
-                  final s = santris[i];
+                data: List<List<String>>.generate(summaries.length, (i) {
+                  final summary = summaries[i];
+                  final s = summary.santri;
                   return [
                     (i + 1).toString(),
                     s.name,
-                    s.activeTarget,
-                    (s.cumulativeProgress * 100).toStringAsFixed(0),
-                    s.history.length.toString(),
-                    (s.sholatProgress * 100).toStringAsFixed(0),
-                    (s.tadarusProgress * 100).toStringAsFixed(0),
+                    summary.activeTargetName,
+                    summary.activeTargetLabel,
+                    '${summary.setoran7Hari} sesi',
+                    '${summary.tilawahAyat7Hari} ayat',
+                    '${summary.sholatDays7Hari}/7 hari',
+                    summary.followUpReason,
                   ];
                 }),
                 border: pw.TableBorder.all(color: PdfColors.grey300),
@@ -601,7 +626,7 @@ class PdfGenerator {
                 ),
                 cellHeight: 28,
                 cellAlignments: {
-                  for (int i = 0; i < 7; i++) i: pw.Alignment.center,
+                  for (int i = 0; i < 8; i++) i: pw.Alignment.center,
                 },
               ),
             ],
@@ -611,9 +636,80 @@ class PdfGenerator {
     return pdf.save();
   }
 
-  static int _totalSetoran(List<SantriModel> santris) {
-    return santris.fold<int>(0, (sum, s) => sum + s.history.length);
+  static _MentorReportPdfSummary _buildMentorReportSummary(
+    SantriModel santri,
+    DateTime now,
+  ) {
+    final activeTarget = _activeSurahProgress(santri);
+    final setoran7Hari =
+        santri.history.where((log) => _isInLastSevenDays(log.date, now)).length;
+    final tilawahAyat7Hari = santri.tadarusHistory
+        .where((log) => _isInLastSevenDays(log.date, now))
+        .fold<int>(0, (sum, log) => sum + log.ayat);
+    final wajibRecords7Hari =
+        santri.sholatRecords
+            .where(
+              (record) =>
+                  record.trackingType == SholatRecord.trackingTypeWajib &&
+                  _isInLastSevenDays(record.date, now),
+            )
+            .toList();
+    final sholatCompleteDays7Hari =
+        wajibRecords7Hari
+            .where(
+              (record) =>
+                  record.trackedCount > 0 &&
+                  record.completedCount >= record.trackedCount,
+            )
+            .map((record) => _dateOnly(record.date))
+            .toSet()
+            .length;
+    final hasIncompleteSholat = wajibRecords7Hari.any(
+      (record) =>
+          record.trackedCount > 0 &&
+          record.completedCount < record.trackedCount,
+    );
+
+    String followUpReason = 'Lengkap 7 hari';
+    if (setoran7Hari == 0) {
+      followUpReason = 'Belum ada setoran';
+    } else if (tilawahAyat7Hari == 0) {
+      followUpReason = 'Tilawah belum dicatat';
+    } else if (sholatCompleteDays7Hari == 0) {
+      followUpReason = 'Sholat belum dicatat';
+    } else if (sholatCompleteDays7Hari < 7 || hasIncompleteSholat) {
+      followUpReason = 'Sholat belum lengkap';
+    }
+
+    return _MentorReportPdfSummary(
+      santri: santri,
+      activeTargetName: activeTarget?.surahName ?? 'Belum ada target',
+      activeTargetLabel: activeTarget?.formattedProgress ?? '-',
+      setoran7Hari: setoran7Hari,
+      tilawahAyat7Hari: tilawahAyat7Hari,
+      sholatDays7Hari: sholatCompleteDays7Hari,
+      needsFollowUp: followUpReason != 'Lengkap 7 hari',
+      followUpReason: followUpReason,
+    );
   }
+
+  static SurahProgress? _activeSurahProgress(SantriModel santri) {
+    if (santri.progressList.isEmpty) return null;
+    for (final progress in santri.progressList) {
+      if (!progress.isCompleted) return progress;
+    }
+    return santri.progressList.last;
+  }
+
+  static bool _isInLastSevenDays(DateTime date, DateTime now) {
+    final day = _dateOnly(date);
+    final today = _dateOnly(now);
+    final start = today.subtract(const Duration(days: 6));
+    return !day.isBefore(start) && !day.isAfter(today);
+  }
+
+  static DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
 
   static Future<pw.MemoryImage?> _loadReportLogoImage() async {
     try {
@@ -691,4 +787,26 @@ class PdfGenerator {
     }
     return normalized;
   }
+}
+
+class _MentorReportPdfSummary {
+  final SantriModel santri;
+  final String activeTargetName;
+  final String activeTargetLabel;
+  final int setoran7Hari;
+  final int tilawahAyat7Hari;
+  final int sholatDays7Hari;
+  final bool needsFollowUp;
+  final String followUpReason;
+
+  const _MentorReportPdfSummary({
+    required this.santri,
+    required this.activeTargetName,
+    required this.activeTargetLabel,
+    required this.setoran7Hari,
+    required this.tilawahAyat7Hari,
+    required this.sholatDays7Hari,
+    required this.needsFollowUp,
+    required this.followUpReason,
+  });
 }

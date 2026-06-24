@@ -611,6 +611,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
     Color accent,
     bool isDark,
   ) {
+    final currentPasswordController = TextEditingController();
     final passwordController = TextEditingController();
     final confirmPasswordController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -645,6 +646,22 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
+                      controller: currentPasswordController,
+                      obscureText: true,
+                      style: GoogleFonts.plusJakartaSans(fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: 'Password Saat Ini',
+                        filled: true,
+                        fillColor: AppColors.surfaceControl(isDark),
+                      ),
+                      validator:
+                          (value) =>
+                              value == null || value.isEmpty
+                                  ? 'Password saat ini wajib diisi'
+                                  : null,
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
                       controller: passwordController,
                       obscureText: true,
                       style: GoogleFonts.plusJakartaSans(fontSize: 14),
@@ -657,8 +674,8 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
                         if (v == null || v.isEmpty) {
                           return 'Password baru wajib diisi';
                         }
-                        if (v.length < 6) {
-                          return 'Password minimal 6 karakter';
+                        if (v.length < 12) {
+                          return 'Password minimal 12 karakter';
                         }
                         return null;
                       },
@@ -705,11 +722,23 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: () {
+                          onPressed: () async {
                             if (formKey.currentState?.validate() ?? false) {
-                              context.read<AuthCubit>().updateProfile(
-                                password: passwordController.text,
-                              );
+                              final success = await context
+                                  .read<AuthCubit>()
+                                  .changePassword(
+                                    currentPassword:
+                                        currentPasswordController.text,
+                                    newPassword: passwordController.text,
+                                  );
+                              if (!context.mounted) return;
+                              if (!success) {
+                                SolariumToast.showError(
+                                  context,
+                                  'Password gagal diperbarui.',
+                                );
+                                return;
+                              }
                               Navigator.pop(context);
                               SolariumToast.showSuccess(
                                 context,

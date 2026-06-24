@@ -56,32 +56,49 @@ class MentorCubit extends Cubit<MentorState> {
     emit(MentorLoaded(filtered, isSearching: true));
   }
 
-  bool updateSantriProgress(String santriId, Map<String, dynamic> data) {
+  Future<bool> updateSantriProgress(
+    String santriId,
+    Map<String, dynamic> data,
+  ) async {
     if (!_canInputSetoran()) {
       emit(MentorError('Izin input setoran mentor sedang dinonaktifkan.'));
       return false;
     }
-    repository.updateSantriProgress(santriId, data);
-    // State will be updated via the listener _onRepositoryChanged
-    return true;
+    try {
+      await repository.saveSantriProgress(santriId, data);
+      return true;
+    } catch (e) {
+      emit(MentorError(e.toString()));
+      return false;
+    }
   }
 
-  bool addTadarusLog(String santriId, TadarusLog log) {
+  Future<bool> addTadarusLog(String santriId, TadarusLog log) async {
     if (!_canInputSetoran()) {
       emit(MentorError('Izin input catatan mentor sedang dinonaktifkan.'));
       return false;
     }
-    repository.addTadarusLog(santriId, log);
-    return true;
+    try {
+      await repository.saveTadarusLog(santriId, log);
+      return true;
+    } catch (e) {
+      emit(MentorError(e.toString()));
+      return false;
+    }
   }
 
-  bool addSholatRecord(String santriId, SholatRecord record) {
+  Future<bool> addSholatRecord(String santriId, SholatRecord record) async {
     if (!_canInputSetoran()) {
       emit(MentorError('Izin input catatan mentor sedang dinonaktifkan.'));
       return false;
     }
-    repository.addSholatRecord(santriId, record);
-    return true;
+    try {
+      await repository.saveSholatRecord(santriId, record);
+      return true;
+    } catch (e) {
+      emit(MentorError(e.toString()));
+      return false;
+    }
   }
 
   Future<bool> addSantriToMyList(SantriModel santri) async {
@@ -93,10 +110,10 @@ class MentorCubit extends Cubit<MentorState> {
     await Future.delayed(const Duration(milliseconds: 50));
     try {
       if (santri.mentorId == null) {
-        repository.assignSantri(santri.id, mentorId);
+        await repository.saveAssignment(santri.id, mentorId);
         emit(MentorLoaded(repository.getAssignedSantris(mentorId)));
       } else if (santri.mentorId != mentorId) {
-        repository.submitMentorTransferRequest(
+        await repository.createTransferRequest(
           santriId: santri.id,
           requestedById: mentorId,
           requestedByName: _mentorDisplayName(),
@@ -132,7 +149,7 @@ class MentorCubit extends Cubit<MentorState> {
       return false;
     }
     try {
-      repository.submitMentorTransferRequest(
+      await repository.createTransferRequest(
         santriId: santriId,
         requestedById: mentorId,
         requestedByName: _mentorDisplayName(),
@@ -165,7 +182,7 @@ class MentorCubit extends Cubit<MentorState> {
     }
 
     if (santriOrName is String) {
-      repository.submitSantriRegistrationRequest(
+      await repository.createRegistrationRequest(
         santriName: santriOrName,
         requestedById: mentorId,
         requestedByName: _mentorDisplayName(),
@@ -179,24 +196,35 @@ class MentorCubit extends Cubit<MentorState> {
     return false;
   }
 
-  bool deleteSantri(String id) {
+  Future<bool> deleteSantri(String id) async {
     if (!_canDeleteSantri()) {
       emit(MentorError('Izin hapus santri mentor sedang dinonaktifkan.'));
       return false;
     }
-    repository.deleteSantri(id);
-    // State will be updated via listener
-    return true;
+    try {
+      await repository.removeSantri(id);
+      return true;
+    } catch (e) {
+      emit(MentorError(e.toString()));
+      return false;
+    }
   }
 
-  bool updateSantriPersonalia(String id, Map<String, String> personalia) {
+  Future<bool> updateSantriPersonalia(
+    String id,
+    Map<String, String> personalia,
+  ) async {
     if (!_canEditSantri()) {
       emit(MentorError('Izin edit data santri mentor sedang dinonaktifkan.'));
       return false;
     }
-    repository.updateSantriPersonalia(id, personalia);
-    // State will be updated via listener
-    return true;
+    try {
+      await repository.saveSantriPersonalia(id, personalia);
+      return true;
+    } catch (e) {
+      emit(MentorError(e.toString()));
+      return false;
+    }
   }
 
   // Phase 5: Ambil daftar Santri dari "Global DB" yang belum punya Mentor

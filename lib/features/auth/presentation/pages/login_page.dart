@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +10,11 @@ import 'package:smartsantren/core/widgets/solarium_toast.dart';
 import 'package:smartsantren/core/widgets/smartsantren_logo.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/auth_state.dart';
+
+const bool _showDemoLogin = bool.fromEnvironment(
+  'SHOW_DEMO_LOGIN',
+  defaultValue: kDebugMode,
+);
 
 /// Login Page V2 — Premium first impression with staggered entrance animations,
 /// morphing login button, error shake, and animated background.
@@ -235,8 +241,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                           _buildLogoSection(isDark, accentColor),
                           const SizedBox(height: 40),
                           _buildLoginCard(context, isDark, size, accentColor),
-                          const SizedBox(height: 24),
-                          _buildQuickFill(isDark, accentColor),
+                          if (_showDemoLogin) ...[
+                            const SizedBox(height: 24),
+                            _buildQuickFill(isDark, accentColor),
+                          ],
                         ],
                       ),
                     ),

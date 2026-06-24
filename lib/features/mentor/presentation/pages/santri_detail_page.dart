@@ -391,10 +391,11 @@ class _SantriDetailPageState extends State<SantriDetailPage>
         builder: (_) => SantriTadarusDialog(santri: santri),
       );
       if (result == null || !context.mounted) return;
-      final success = context.read<MentorCubit>().addTadarusLog(
+      final success = await context.read<MentorCubit>().addTadarusLog(
         santri.id,
         result,
       );
+      if (!context.mounted) return;
       if (!success) {
         SolariumToast.showError(
           context,
@@ -423,10 +424,11 @@ class _SantriDetailPageState extends State<SantriDetailPage>
         builder: (_) => SantriSholatDialog(santri: santri),
       );
       if (result == null || !context.mounted) return;
-      final success = context.read<MentorCubit>().addSholatRecord(
+      final success = await context.read<MentorCubit>().addSholatRecord(
         santri.id,
         result,
       );
+      if (!context.mounted) return;
       if (!success) {
         SolariumToast.showError(
           context,
@@ -454,10 +456,11 @@ class _SantriDetailPageState extends State<SantriDetailPage>
     );
 
     if (result != null && context.mounted) {
-      final success = context.read<MentorCubit>().updateSantriProgress(
+      final success = await context.read<MentorCubit>().updateSantriProgress(
         santri.id,
         result,
       );
+      if (!context.mounted) return;
       if (!success) {
         SolariumToast.showError(
           context,
@@ -959,7 +962,7 @@ class _SantriDetailPageState extends State<SantriDetailPage>
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: ElevatedButton(
-                                    onPressed: () {
+                                    onPressed: () async {
                                       if (!(formKey.currentState?.validate() ??
                                           false)) {
                                         return;
@@ -984,7 +987,7 @@ class _SantriDetailPageState extends State<SantriDetailPage>
                                                         .toString()
                                                 : tahunMasukController.text,
                                       );
-                                      final success = context
+                                      final success = await context
                                           .read<MentorCubit>()
                                           .updateSantriPersonalia(
                                             santri.id,
@@ -992,6 +995,9 @@ class _SantriDetailPageState extends State<SantriDetailPage>
                                               santriId: santri.id,
                                             ),
                                           );
+                                      if (!context.mounted || !ctx.mounted) {
+                                        return;
+                                      }
                                       if (!success) {
                                         AppPopup.error(
                                           context,
@@ -1035,8 +1041,11 @@ class _SantriDetailPageState extends State<SantriDetailPage>
       context,
       title: 'Hapus Santri',
       content: 'Apakah Anda yakin ingin menghapus ${santri.name} dari sistem?',
-      onConfirm: () {
-        final success = context.read<MentorCubit>().deleteSantri(santri.id);
+      onConfirm: () async {
+        final success = await context.read<MentorCubit>().deleteSantri(
+          santri.id,
+        );
+        if (!context.mounted) return;
         if (!success) {
           AppPopup.error(context, 'Izin hapus santri sedang dinonaktifkan.');
           return;

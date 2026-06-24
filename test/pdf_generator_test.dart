@@ -105,7 +105,11 @@ void main() {
     expect(source, contains('assets/branding/smartsantren-logo-mark.png'));
     expect(source, contains('Laporan Admin SmartSantren'));
     expect(source, contains('Laporan Bimbingan Mentor'));
-    expect(source, contains('Keterisian Tilawah (%)'));
+    expect(source, contains('Setoran 7 Hari'));
+    expect(source, contains('Tilawah 7 Hari'));
+    expect(source, contains('Sholat 7 Hari'));
+    expect(source, isNot(contains('Keterisian Tilawah (%)')));
+    expect(source, isNot(contains('Keterisian Sholat (%)')));
     expect(source, isNot(contains("pw.Text('SMARTSANTREN'")));
     expect(source, isNot(contains('Keterisian Tadarus')));
     expect(source, isNot(contains('Placeholder')));

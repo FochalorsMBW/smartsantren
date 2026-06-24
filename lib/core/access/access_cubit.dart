@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../network/result.dart';
 import '../services/secure_storage_service.dart';
+import '../settings/system_settings_repository.dart';
 
 class AccessState {
   // ... (existing fields)
@@ -112,8 +114,13 @@ class AccessState {
 
 class AccessCubit extends Cubit<AccessState> {
   final SecureStorageService _storage;
+  final SystemSettingsRepository? _systemSettingsRepository;
 
-  AccessCubit(this._storage) : super(const AccessState());
+  AccessCubit(
+    this._storage, {
+    SystemSettingsRepository? systemSettingsRepository,
+  }) : _systemSettingsRepository = systemSettingsRepository,
+       super(const AccessState());
 
   Future<void> init() async {
     final saved = await _storage.getAccessState();
@@ -127,7 +134,37 @@ class AccessCubit extends Cubit<AccessState> {
     }
   }
 
-  void togglePermission(String key, bool value) {
+  Future<void> refreshFromApi() async {
+    final repository = _systemSettingsRepository;
+    if (repository == null) return;
+    try {
+      final role = await _storage.getUserRole();
+      final snapshot = (await repository.fetchSessionAccess()).getOrThrow();
+      final next = _fromApi(
+        snapshot.permissions,
+        maintenanceMode: snapshot.maintenanceMode,
+      );
+      emit(next);
+      await _storage.saveAccessState(json.encode(next.toMap()));
+
+      if (role == 'admin') {
+        final settings =
+            (await repository.fetchAdminAccessSettings()).getOrThrow();
+        final merged = _fromApi(
+          settings,
+          maintenanceMode: next.maintenanceMode,
+        );
+        emit(merged);
+        await _storage.saveAccessState(json.encode(merged.toMap()));
+      }
+    } catch (_) {
+      // Cached access state remains available for rendering. The backend still
+      // enforces every protected mutation.
+    }
+  }
+
+  Future<void> togglePermission(String key, bool value) async {
+    final previousState = state;
     AccessState newState;
     switch (key) {
       case 'mentorCanEditSantri':
@@ -174,6 +211,72 @@ class AccessCubit extends Cubit<AccessState> {
     }
 
     emit(newState);
-    _storage.saveAccessState(json.encode(newState.toMap()));
+    await _storage.saveAccessState(json.encode(newState.toMap()));
+
+    final repository = _systemSettingsRepository;
+    final apiKey = _apiKey(key);
+    if (repository == null) return;
+    try {
+      if (key == 'maintenanceMode') {
+        final pondok = (await repository.fetchPondokSettings()).getOrThrow();
+        (await repository.updatePondokSettings({
+          'pondok_name': pondok['pondok_name'] ?? 'SmartSantren',
+          'address': pondok['address'],
+          'contact': pondok['contact'],
+          'website': pondok['website'],
+          'maintenance_mode': value,
+        })).getOrThrow();
+      } else if (apiKey != null) {
+        (await repository.updatePermission(apiKey, value)).getOrThrow();
+      }
+    } catch (_) {
+      emit(previousState);
+      await _storage.saveAccessState(json.encode(previousState.toMap()));
+    }
   }
+
+  AccessState _fromApi(
+    Map<String, dynamic> values, {
+    required bool maintenanceMode,
+  }) {
+    bool read(String key, bool fallback) =>
+        values.containsKey(key) ? values[key] == true : fallback;
+    return state.copyWith(
+      mentorCanEditSantri: read(
+        'mentor_can_edit_santri',
+        state.mentorCanEditSantri,
+      ),
+      mentorCanDeleteSantri: read(
+        'mentor_can_delete_santri',
+        state.mentorCanDeleteSantri,
+      ),
+      mentorCanInputSetoran: read(
+        'mentor_can_input_setoran',
+        state.mentorCanInputSetoran,
+      ),
+      mentorCanTransferSantri: read(
+        'mentor_can_transfer_santri',
+        state.mentorCanTransferSantri,
+      ),
+      adminCanExportData: read(
+        'admin_can_export_data',
+        state.adminCanExportData,
+      ),
+      adminCanResetPasswords: read(
+        'admin_can_reset_passwords',
+        state.adminCanResetPasswords,
+      ),
+      maintenanceMode: maintenanceMode,
+    );
+  }
+
+  String? _apiKey(String key) => switch (key) {
+    'mentorCanEditSantri' => 'mentor_can_edit_santri',
+    'mentorCanDeleteSantri' => 'mentor_can_delete_santri',
+    'mentorCanInputSetoran' => 'mentor_can_input_setoran',
+    'mentorCanTransferSantri' => 'mentor_can_transfer_santri',
+    'adminCanExportData' => 'admin_can_export_data',
+    'adminCanResetPasswords' => 'admin_can_reset_passwords',
+    _ => null,
+  };
 }

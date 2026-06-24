@@ -9,6 +9,7 @@ import 'package:smartsantren/core/access/access_cubit.dart';
 import 'package:smartsantren/core/widgets/maintenance_mode_dialog.dart';
 import 'package:smartsantren/core/widgets/solarium_route.dart';
 import 'package:smartsantren/core/widgets/solarium_toast.dart';
+import 'package:smartsantren/core/widgets/temporary_password_dialog.dart';
 
 import 'package:smartsantren/features/admin/presentation/cubit/admin_cubit.dart';
 import 'package:smartsantren/features/admin/presentation/widgets/admin_ui_tokens.dart';
@@ -160,7 +161,7 @@ List<Widget> buildAdminSettingsSlivers({
                       label: 'Reset Password Mentor',
                       subLabel:
                           enabled
-                              ? 'Atur password lokal mentor untuk V1 offline'
+                              ? 'Buat password sementara baru untuk mentor'
                               : 'Izin reset password mentor sedang nonaktif',
                       trailing:
                           enabled
@@ -779,7 +780,7 @@ void _showResetPasswordSheet(
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Atur password lokal mentor untuk V1 demo/offline. Santri tidak memakai akses langsung.',
+                    'Buat password sementara baru untuk mentor yang kehilangan akses.',
                     style: AppTypography.bodySmall(isDark: isDark),
                   ),
                   const SizedBox(height: 16),
@@ -825,22 +826,6 @@ void _showResetPasswordSheet(
                                     Icons.lock_reset_rounded,
                                   ),
                                   onTap: () async {
-                                    final password = await _showEditDialog(
-                                      context,
-                                      'Password Baru ${user.name}',
-                                      user.personalia['password'] ?? '',
-                                    );
-                                    if (password == null) return;
-                                    if (password.trim().length < 6) {
-                                      if (context.mounted) {
-                                        AppPopup.error(
-                                          context,
-                                          'Password minimal 6 karakter.',
-                                        );
-                                      }
-                                      return;
-                                    }
-                                    if (!context.mounted) return;
                                     if (!context
                                         .read<AccessCubit>()
                                         .state
@@ -851,15 +836,14 @@ void _showResetPasswordSheet(
                                       );
                                       return;
                                     }
-                                    final success = context
+                                    final password = await context
                                         .read<AdminCubit>()
-                                        .updateUserPersonalia(user.id, {
-                                          'password': password.trim(),
-                                        });
-                                    if (!success) {
+                                        .resetMentorPassword(user.id);
+                                    if (!context.mounted) return;
+                                    if (password == null || password.isEmpty) {
                                       AppPopup.info(
                                         context,
-                                        'Izin reset password mentor sedang dinonaktifkan.',
+                                        'Password mentor belum dapat direset.',
                                       );
                                       return;
                                     }
@@ -871,9 +855,10 @@ void _showResetPasswordSheet(
                                           body:
                                               'Password ${user.name} diperbarui oleh admin.',
                                         );
-                                    AppPopup.success(
+                                    await showTemporaryPasswordDialog(
                                       context,
-                                      'Password ${user.name} diperbarui.',
+                                      accountName: user.name,
+                                      password: password,
                                     );
                                   },
                                 );

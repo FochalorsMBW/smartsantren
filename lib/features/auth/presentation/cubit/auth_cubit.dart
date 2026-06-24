@@ -1,18 +1,28 @@
 import 'dart:convert';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/access/access_cubit.dart';
 import '../../../../core/services/secure_storage_service.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../data/models/user_model.dart' as model; // Import Model DTO
 import 'auth_state.dart';
-import 'package:smartsantren/features/mentor/data/repositories/santri_repository_impl.dart';
+import '../../../mentor/domain/repositories/santri_repository.dart';
+import '../../../mentor/data/repositories/santri_repository_impl.dart';
 
 class AuthCubit extends Cubit<AuthState> {
   final AuthRepository authRepository;
   final SecureStorageService secureStorage;
+  final SantriRepository santriRepository;
+  final AccessCubit accessCubit;
 
-  AuthCubit({required this.authRepository, required this.secureStorage})
-    : super(AuthInitial());
+  AuthCubit({
+    required this.authRepository,
+    required this.secureStorage,
+    SantriRepository? santriRepository,
+    AccessCubit? accessCubit,
+  }) : santriRepository = santriRepository ?? SantriRepositoryImpl(),
+       accessCubit = accessCubit ?? AccessCubit(secureStorage),
+       super(AuthInitial());
 
   /// Check if user is already logged in on App Startup
   Future<void> checkAuthStatus() async {
@@ -29,7 +39,13 @@ class AuthCubit extends Cubit<AuthState> {
             emit(Unauthenticated());
           },
           (user) async {
-            emit(Authenticated(_mapDomainUser(user), user.token));
+            final userModel = _mapDomainUser(user);
+            await _persistSession(userModel, user.token);
+            await Future.wait([
+              santriRepository.refreshAll(),
+              accessCubit.refreshFromApi(),
+            ]);
+            emit(Authenticated(userModel, user.token));
           },
         );
       } else {
@@ -53,6 +69,10 @@ class AuthCubit extends Cubit<AuthState> {
       (user) async {
         final userModel = _mapDomainUser(user);
         await _persistSession(userModel, user.token);
+        await Future.wait([
+          santriRepository.refreshAll(),
+          accessCubit.refreshFromApi(),
+        ]);
         emit(Authenticated(userModel, user.token));
       },
     );
@@ -71,6 +91,10 @@ class AuthCubit extends Cubit<AuthState> {
       (user) async {
         final userModel = _mapDomainUser(user);
         await _persistSession(userModel, user.token);
+        await Future.wait([
+          santriRepository.refreshAll(),
+          accessCubit.refreshFromApi(),
+        ]);
         emit(Authenticated(userModel, user.token));
       },
     );
@@ -79,8 +103,13 @@ class AuthCubit extends Cubit<AuthState> {
   /// Perform Logout
   Future<void> logout() async {
     emit(AuthLoading());
-    await secureStorage.deleteAll();
     await authRepository.logout();
+    await secureStorage.deleteAll();
+    emit(Unauthenticated());
+  }
+
+  Future<void> expireSession() async {
+    await secureStorage.deleteAll();
     emit(Unauthenticated());
   }
 
@@ -88,27 +117,55 @@ class AuthCubit extends Cubit<AuthState> {
     String? name,
     String? bio,
     String? halaqoh,
-    String? password,
   }) async {
     final currentState = state;
     if (currentState is! Authenticated) return;
 
-    final Map<String, String> newPersonalia = {
-      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+    final metadata = <String, String>{
+      ...currentState.user.personalia,
       if (bio != null && bio.trim().isNotEmpty) 'bio': bio.trim(),
-      if (halaqoh != null && halaqoh.trim().isNotEmpty) 'halaqoh': halaqoh.trim(),
-      if (password != null && password.isNotEmpty) 'password': password,
+      if (halaqoh != null && halaqoh.trim().isNotEmpty)
+        'halaqoh': halaqoh.trim(),
     };
+    final result = await authRepository.updateProfile({
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      'metadata': metadata,
+    });
+    await result.fold<Future<void>>(
+      (failure) async => emit(AuthError(failure.toString())),
+      (updated) async {
+        final userModel = _mapDomainUser(updated);
+        await _persistSession(userModel, currentState.token);
+        emit(Authenticated(userModel, currentState.token));
+      },
+    );
+  }
 
-    // Update in SantriRepositoryImpl singleton
-    final repo = SantriRepositoryImpl();
-    repo.updateUserPersonalia(currentState.user.id, newPersonalia);
-
-    // Get the updated user from repository to keep UI in sync
-    final updatedUser = repo.users.firstWhere((u) => u.id == currentState.user.id);
-
-    await secureStorage.saveCurrentUserJson(jsonEncode(updatedUser.toJson()));
-    emit(Authenticated(updatedUser, currentState.token));
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final currentState = state;
+    if (currentState is! Authenticated) return false;
+    final result = await authRepository.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+    return result.fold<Future<bool>>((_) async => false, (_) async {
+      final updated = model.UserModel(
+        id: currentState.user.id,
+        name: currentState.user.name,
+        email: currentState.user.email,
+        role: currentState.user.role,
+        personalia: {
+          ...currentState.user.personalia,
+          'mustChangePassword': 'false',
+        },
+      );
+      await _persistSession(updated, currentState.token);
+      emit(Authenticated(updated, currentState.token));
+      return true;
+    });
   }
 
   model.UserModel _mapDomainUser(User user) {

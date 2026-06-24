@@ -11,6 +11,20 @@ void main() {
     await SantriRepositoryImpl().resetToSeedData();
   });
 
+  test('blank startup keeps only the primary admin account', () async {
+    final repository = SantriRepositoryImpl();
+    await repository.resetToSeedData();
+    SharedPreferences.setMockInitialValues({});
+
+    await repository.loadPersistedData(seedWhenEmpty: false);
+
+    expect(repository.santris, isEmpty);
+    expect(repository.approvalRequests, isEmpty);
+    expect(repository.users, hasLength(1));
+    expect(repository.users.single.role, UserRole.admin);
+    expect(repository.users.single.email, 'admin@smartsantren.id');
+  });
+
   test('santri mutations persist after local reload', () async {
     final repository = SantriRepositoryImpl();
     final santriId = repository.generateNextId(UserRole.santri);

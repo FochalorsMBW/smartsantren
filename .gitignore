@@ -48,3 +48,17 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local cleanup artifacts
+.composer-cache/
+analysis.log
+analysis.txt
+analysis_output_v2.txt
+analyze_report.txt
+analysis_reports/
+outdated_report.txt
+test-results/
+flutter_01.png
+Pub/
+backend_laravel_archive/
+docs/archive/

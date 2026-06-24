@@ -165,7 +165,7 @@ class AppPreferencesPanel extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'SmartSantren v2.1.5',
+                              'SmartSantren',
                               style: GoogleFonts.plusJakartaSans(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 15,
@@ -174,7 +174,7 @@ class AppPreferencesPanel extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Dibuat untuk modernisasi pesantren',
+                              'Versi 2.1.5',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 color: AppColors.textTertiary(isDark),
@@ -184,46 +184,6 @@ class AppPreferencesPanel extends StatelessWidget {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 16),
-                  Divider(color: AppColors.divider(isDark), height: 1),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Terbaru: optimasi dashboard, navigasi Solarium, dan filter setoran.',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      color: AppColors.textSecondary(isDark),
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap:
-                        () => pushSolariumPage(
-                          context,
-                          const AppPreferencesStaticInfoPage(
-                            title: 'Changelog SmartSantren',
-                            items: [
-                              'Controlled liquid glass untuk dashboard, form, dan navigasi.',
-                              'Akses santri langsung diarsipkan mengikuti kebijakan zero gadget.',
-                              'Direktori santri dan mentor memakai arsitektur paged directory.',
-                              'Monitoring binaan dan rekap ibadah dibuat lebih netral dan operasional.',
-                              'Notifikasi Aktivitas memakai inbox lokal dari aksi nyata aplikasi.',
-                            ],
-                          ),
-                        ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Text(
-                        'Lihat Changelog Penuh',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: accent,
-                        ),
-                      ),
-                    ),
                   ),
                 ],
               ),

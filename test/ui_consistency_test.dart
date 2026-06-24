@@ -1274,7 +1274,7 @@ void main() {
                     isLoading: false,
                     isDark: false,
                     accentColor: AppTheme.deepGreen,
-                    laporanSegment: 'catatan',
+                    laporanSegment: 'rekap_7_hari',
                     onLaporanSegmentChanged: (_) {},
                     isExporting: true,
                     onExportPdf: () {},
@@ -1288,12 +1288,19 @@ void main() {
 
     expect(find.text('Laporan Bimbingan'), findsOneWidget);
     expect(
-      find.text('Pantau tindak lanjut dan keterisian catatan santri binaan.'),
+      find.text('Pantau tindak lanjut dan rekap catatan 7 hari terakhir.'),
       findsOneWidget,
     );
     expect(find.textContaining('Evaluasi'), findsNothing);
-    expect(find.text('Minggu ini'), findsOneWidget);
-    expect(find.text('Catatan'), findsOneWidget);
+    expect(find.text('Tindak Lanjut'), findsOneWidget);
+    expect(find.text('Rekap 7 Hari'), findsOneWidget);
+    expect(find.text('Minggu ini'), findsNothing);
+    expect(find.text('Catatan'), findsNothing);
+    expect(find.text('Setoran 7 Hari'), findsOneWidget);
+    expect(find.text('Tilawah 7 Hari'), findsOneWidget);
+    expect(find.text('Sholat 7 Hari'), findsOneWidget);
+    expect(find.text('Tilawah 0%'), findsNothing);
+    expect(find.text('Sholat 0%'), findsNothing);
     expect(find.text('Menyiapkan...'), findsOneWidget);
     expect(find.text('Ekspor PDF'), findsNothing);
     expect(
@@ -1304,6 +1311,56 @@ void main() {
       ),
       findsWidgets,
     );
+  });
+
+  testWidgets('Mentor tindak lanjut renders compact action queue', (
+    tester,
+  ) async {
+    final santri = SantriModel(
+      id: 'S902',
+      name: 'Santri Perlu Dicek',
+      progressList: [SurahProgress(surahName: 'Al-Mulk', completedAyahs: 8)],
+      history: const [],
+      photoUrl: '',
+      mentorId: '888',
+      personalia: const {'gender': 'L'},
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(AppTheme.deepGreen),
+        home: Scaffold(
+          body: Builder(
+            builder:
+                (context) => CustomScrollView(
+                  slivers: buildMentorLaporanSlivers(
+                    context: context,
+                    santriList: [santri],
+                    isLoading: false,
+                    isDark: false,
+                    accentColor: AppTheme.deepGreen,
+                    laporanSegment: 'tindak_lanjut',
+                    onLaporanSegmentChanged: (_) {},
+                    isExporting: false,
+                    onExportPdf: () {},
+                    onOpenSantriDetail: (_) {},
+                  ),
+                ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Tindak Lanjut'), findsOneWidget);
+    expect(find.text('Belum ada setoran'), findsOneWidget);
+    expect(find.text('Buka Detail'), findsOneWidget);
+    expect(
+      find.textContaining('Prioritaskan pengecekan hafalan'),
+      findsOneWidget,
+    );
+    expect(find.text('Setoran: 0 sesi'), findsOneWidget);
+    expect(find.text('Setoran 7 Hari'), findsNothing);
   });
 
   testWidgets('Mentor add santri dialog uses modal glass and searchable list', (

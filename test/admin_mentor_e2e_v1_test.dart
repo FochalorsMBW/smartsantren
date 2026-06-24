@@ -226,7 +226,7 @@ void main() {
         contains(request.id),
       );
 
-      final approved = adminCubit.approveApprovalRequest(request.id);
+      final approved = await adminCubit.approveApprovalRequest(request.id);
       expect(approved, isTrue);
       await Future<void>.delayed(const Duration(milliseconds: 180));
 
@@ -317,7 +317,7 @@ void main() {
         contains(request.id),
       );
 
-      final approved = adminCubit.approveApprovalRequest(request.id);
+      final approved = await adminCubit.approveApprovalRequest(request.id);
       expect(approved, isTrue);
       await Future<void>.delayed(const Duration(milliseconds: 180));
 
@@ -336,20 +336,23 @@ void main() {
         contains(createdSantri.id),
       );
 
-      final setoranOk = mentorCubit.updateSantriProgress(createdSantri.id, {
-        'surahName': target,
-        'startAyat': 1,
-        'endAyat': 10,
-        'date': DateTime(2026, 6, 12),
-        'type': 'Ziyadah',
-        'assessment': const <String, int>{
-          'tajwid': 88,
-          'lancar': 90,
-          'fasohah': 86,
+      final setoranOk = await mentorCubit.updateSantriProgress(
+        createdSantri.id,
+        {
+          'surahName': target,
+          'startAyat': 1,
+          'endAyat': 10,
+          'date': DateTime(2026, 6, 12),
+          'type': 'Ziyadah',
+          'assessment': const <String, int>{
+            'tajwid': 88,
+            'lancar': 90,
+            'fasohah': 86,
+          },
+          'notes': 'Setoran demo end-to-end',
         },
-        'notes': 'Setoran demo end-to-end',
-      });
-      final tilawahOk = mentorCubit.addTadarusLog(
+      );
+      final tilawahOk = await mentorCubit.addTadarusLog(
         createdSantri.id,
         TadarusLog(
           surahName: 'Al-Baqarah',
@@ -357,7 +360,7 @@ void main() {
           date: DateTime(2026, 6, 12),
         ),
       );
-      final sholatOk = mentorCubit.addSholatRecord(
+      final sholatOk = await mentorCubit.addSholatRecord(
         createdSantri.id,
         SholatRecord(
           date: DateTime(2026, 6, 12),

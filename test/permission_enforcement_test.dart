@@ -88,44 +88,51 @@ void main() {
     );
   });
 
-  test('mentor ibadah notes are blocked when input permission is disabled', () {
-    final repository = SantriRepositoryImpl();
-    final accessCubit =
-        _TestAccessCubit()
-          ..setAccess(const AccessState(mentorCanInputSetoran: false));
-    final mentorCubit = MentorCubit(
-      repository,
-      '888',
-      accessCubit: accessCubit,
-    );
-    addTearDown(mentorCubit.close);
-    addTearDown(accessCubit.close);
+  test(
+    'mentor ibadah notes are blocked when input permission is disabled',
+    () async {
+      final repository = SantriRepositoryImpl();
+      final accessCubit =
+          _TestAccessCubit()
+            ..setAccess(const AccessState(mentorCanInputSetoran: false));
+      final mentorCubit = MentorCubit(
+        repository,
+        '888',
+        accessCubit: accessCubit,
+      );
+      addTearDown(mentorCubit.close);
+      addTearDown(accessCubit.close);
 
-    final santri = repository.getAssignedSantris('888').first;
-    final initialTadarusCount = santri.tadarusHistory.length;
-    final initialSholatCount = santri.sholatRecords.length;
+      final santri = repository.getAssignedSantris('888').first;
+      final initialTadarusCount = santri.tadarusHistory.length;
+      final initialSholatCount = santri.sholatRecords.length;
 
-    final tadarusSuccess = mentorCubit.addTadarusLog(
-      santri.id,
-      TadarusLog(surahName: 'Al-Fatihah', ayat: 7, date: DateTime(2026, 6, 7)),
-    );
-    final sholatSuccess = mentorCubit.addSholatRecord(
-      santri.id,
-      SholatRecord.sunnah(date: DateTime(2026, 6, 7), isDhuha: true),
-    );
+      final tadarusSuccess = await mentorCubit.addTadarusLog(
+        santri.id,
+        TadarusLog(
+          surahName: 'Al-Fatihah',
+          ayat: 7,
+          date: DateTime(2026, 6, 7),
+        ),
+      );
+      final sholatSuccess = await mentorCubit.addSholatRecord(
+        santri.id,
+        SholatRecord.sunnah(date: DateTime(2026, 6, 7), isDhuha: true),
+      );
 
-    expect(tadarusSuccess, isFalse);
-    expect(sholatSuccess, isFalse);
-    expect(mentorCubit.state, isA<MentorError>());
-    expect(
-      repository.getSantriById(santri.id)!.tadarusHistory,
-      hasLength(initialTadarusCount),
-    );
-    expect(
-      repository.getSantriById(santri.id)!.sholatRecords,
-      hasLength(initialSholatCount),
-    );
-  });
+      expect(tadarusSuccess, isFalse);
+      expect(sholatSuccess, isFalse);
+      expect(mentorCubit.state, isA<MentorError>());
+      expect(
+        repository.getSantriById(santri.id)!.tadarusHistory,
+        hasLength(initialTadarusCount),
+      );
+      expect(
+        repository.getSantriById(santri.id)!.sholatRecords,
+        hasLength(initialSholatCount),
+      );
+    },
+  );
 
   test('future permissions stay disabled in V1', () {
     final accessCubit = _TestAccessCubit();
@@ -141,30 +148,33 @@ void main() {
     expect(accessCubit.state.adminCanManageAnnouncements, isFalse);
   });
 
-  test('admin reset password is blocked when reset permission is disabled', () {
-    final repository = SantriRepositoryImpl();
-    final accessCubit =
-        _TestAccessCubit()
-          ..setAccess(const AccessState(adminCanResetPasswords: false));
-    final adminCubit = AdminCubit(repository, accessCubit: accessCubit);
-    addTearDown(adminCubit.close);
-    addTearDown(accessCubit.close);
+  test(
+    'admin reset password is blocked when reset permission is disabled',
+    () async {
+      final repository = SantriRepositoryImpl();
+      final accessCubit =
+          _TestAccessCubit()
+            ..setAccess(const AccessState(adminCanResetPasswords: false));
+      final adminCubit = AdminCubit(repository, accessCubit: accessCubit);
+      addTearDown(adminCubit.close);
+      addTearDown(accessCubit.close);
 
-    final user = repository.users.firstWhere((u) => u.role.name != 'admin');
-    final originalPassword = user.personalia['password'];
+      final user = repository.users.firstWhere((u) => u.role.name != 'admin');
+      final originalPassword = user.personalia['password'];
 
-    final success = adminCubit.updateUserPersonalia(user.id, {
-      'password': 'new-secret-password',
-    });
+      final success = await adminCubit.updateUserPersonalia(user.id, {
+        'password': 'new-secret-password',
+      });
 
-    expect(success, isFalse);
-    expect(
-      repository.users
-          .firstWhere((candidate) => candidate.id == user.id)
-          .personalia['password'],
-      originalPassword,
-    );
-  });
+      expect(success, isFalse);
+      expect(
+        repository.users
+            .firstWhere((candidate) => candidate.id == user.id)
+            .personalia['password'],
+        originalPassword,
+      );
+    },
+  );
 
   test(
     'mentor registration request is blocked when edit permission is disabled',
@@ -294,7 +304,7 @@ void main() {
 
   test(
     'mentor edit personalia is blocked when edit permission is disabled',
-    () {
+    () async {
       final repository = SantriRepositoryImpl();
       final accessCubit =
           _TestAccessCubit()
@@ -310,7 +320,7 @@ void main() {
       final santri = repository.getAssignedSantris('888').first;
       final originalPhone = santri.personalia['phone'];
 
-      final success = mentorCubit.updateSantriPersonalia(santri.id, {
+      final success = await mentorCubit.updateSantriPersonalia(santri.id, {
         'phone': '08123456789',
       });
 
@@ -325,7 +335,7 @@ void main() {
 
   test(
     'mentor delete santri is blocked when delete permission is disabled',
-    () {
+    () async {
       final repository = SantriRepositoryImpl();
       final accessCubit =
           _TestAccessCubit()
@@ -341,7 +351,7 @@ void main() {
       final santri = repository.getAssignedSantris('888').first;
       final initialCount = repository.santris.length;
 
-      final success = mentorCubit.deleteSantri(santri.id);
+      final success = await mentorCubit.deleteSantri(santri.id);
 
       expect(success, isFalse);
       expect(mentorCubit.state, isA<MentorError>());

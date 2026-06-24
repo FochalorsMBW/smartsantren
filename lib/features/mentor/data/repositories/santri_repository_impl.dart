@@ -17,15 +17,16 @@ class SantriRepositoryImpl extends ChangeNotifier implements SantriRepository {
       SantriRepositoryImpl._internal();
   factory SantriRepositoryImpl() => _instance;
 
-  static const _usersStorageKey = 'smartsantren_users_v1';
-  static const _santrisStorageKey = 'smartsantren_santris_v1';
+  static const _usersStorageKey = 'smartsantren_users_v2_blank';
+  static const _santrisStorageKey = 'smartsantren_santris_v2_blank';
   static const _approvalRequestsStorageKey =
-      'smartsantren_approval_requests_v1';
+      'smartsantren_approval_requests_v2_blank';
   static const _westSumatraProvinceName = 'Sumatera Barat';
 
   final List<UserModel> _users;
   final List<SantriModel> _santris;
   final List<ApprovalRequest> _approvalRequests;
+  String? _lastTemporaryPassword;
 
   SantriRepositoryImpl._internal()
     : _users = MockSantriDataSource().users,
@@ -45,7 +46,64 @@ class SantriRepositoryImpl extends ChangeNotifier implements SantriRepository {
     return List.unmodifiable(sorted);
   }
 
-  Future<void> loadPersistedData() async {
+  @override
+  String? get lastTemporaryPassword => _lastTemporaryPassword;
+
+  @override
+  int get totalAdminCount =>
+      _users.where((user) => user.role == UserRole.admin).length;
+
+  @override
+  int get totalMentorCount =>
+      _users.where((user) => user.role == UserRole.mentor).length;
+
+  @override
+  int get totalSantriCount => _santris.length;
+
+  @override
+  int get unassignedSantriCount =>
+      _santris.where((santri) => santri.mentorId == null).length;
+
+  @override
+  int get pendingApprovalCount =>
+      _approvalRequests.where((request) => request.isPending).length;
+
+  @override
+  int get recordsNeedCheckCount {
+    final since = DateTime.now().subtract(const Duration(days: 7));
+    return _santris.where((santri) {
+      final hasSetoran = santri.history.any((item) => item.date.isAfter(since));
+      final hasTilawah = santri.tadarusHistory.any(
+        (item) => item.date.isAfter(since),
+      );
+      final hasSholat = santri.sholatRecords.any(
+        (item) => item.date.isAfter(since),
+      );
+      return !hasSetoran || !hasTilawah || !hasSholat;
+    }).length;
+  }
+
+  @override
+  int get mentorLoadAttentionCount {
+    final mentors = _users.where((user) => user.role == UserRole.mentor);
+    return mentors.where((mentor) {
+      final count =
+          _santris.where((santri) => santri.mentorId == mentor.id).length;
+      return count == 0 || count >= 30;
+    }).length;
+  }
+
+  List<UserModel> _blankUsers() => [
+    UserModel(
+      id: '1',
+      name: 'Admin Pusat',
+      email: 'admin@smartsantren.id',
+      role: UserRole.admin,
+      personalia: {'gender': 'L'},
+    ),
+  ];
+
+  Future<void> loadPersistedData({bool seedWhenEmpty = true}) async {
     final prefs = await SharedPreferences.getInstance();
     final encodedUsers = prefs.getString(_usersStorageKey);
     final encodedSantris = prefs.getString(_santrisStorageKey);
@@ -55,6 +113,10 @@ class SantriRepositoryImpl extends ChangeNotifier implements SantriRepository {
         encodedUsers.isEmpty ||
         encodedSantris == null ||
         encodedSantris.isEmpty) {
+      if (!seedWhenEmpty) {
+        await resetToBlankData();
+        return;
+      }
       await _persistAll();
       return;
     }
@@ -110,6 +172,16 @@ class SantriRepositoryImpl extends ChangeNotifier implements SantriRepository {
     _santris
       ..clear()
       ..addAll(seed.santris);
+    _approvalRequests.clear();
+    await _persistAll();
+    notifyListeners();
+  }
+
+  Future<void> resetToBlankData() async {
+    _users
+      ..clear()
+      ..addAll(_blankUsers());
+    _santris.clear();
     _approvalRequests.clear();
     await _persistAll();
     notifyListeners();
@@ -1315,5 +1387,142 @@ class SantriRepositoryImpl extends ChangeNotifier implements SantriRepository {
     }
 
     _commit();
+  }
+
+  @override
+  Future<void> refreshAll() async {}
+
+  @override
+  Future<void> createUser(UserModel user, {String? initialTarget}) async {
+    _lastTemporaryPassword =
+        user.role == UserRole.mentor
+            ? 'SS-${DateTime.now().millisecondsSinceEpoch}'
+            : null;
+    addUser(user, initialTarget: initialTarget);
+  }
+
+  @override
+  Future<void> saveSantriPersonalia(
+    String id,
+    Map<String, String> personalia,
+  ) async {
+    updateSantriPersonalia(id, personalia);
+  }
+
+  @override
+  Future<void> saveUserPersonalia(
+    String id,
+    Map<String, String> personalia,
+  ) async {
+    updateUserPersonalia(id, personalia);
+  }
+
+  @override
+  Future<String?> resetMentorPassword(String id) async {
+    final password = 'SS-${DateTime.now().millisecondsSinceEpoch}';
+    updateUserPersonalia(id, {
+      'password': password,
+      'mustChangePassword': 'true',
+    });
+    _lastTemporaryPassword = password;
+    return password;
+  }
+
+  @override
+  Future<void> saveSantriProgress(
+    String santriId,
+    Map<String, dynamic> data,
+  ) async {
+    updateSantriProgress(santriId, data);
+  }
+
+  @override
+  Future<void> saveTadarusLog(String santriId, TadarusLog log) async {
+    addTadarusLog(santriId, log);
+  }
+
+  @override
+  Future<void> saveSholatRecord(String santriId, SholatRecord record) async {
+    addSholatRecord(santriId, record);
+  }
+
+  @override
+  Future<void> removeSantri(String id) async {
+    deleteSantri(id);
+  }
+
+  @override
+  Future<void> removeUser(String id) async {
+    deleteUser(id);
+  }
+
+  @override
+  Future<void> saveAssignment(String santriId, String? mentorId) async {
+    assignSantri(santriId, mentorId);
+  }
+
+  @override
+  Future<ApprovalRequest> createRegistrationRequest({
+    required String santriName,
+    required String requestedById,
+    required String requestedByName,
+    required UserRole requestedByRole,
+    String? targetSurahName,
+    Map<String, String> personalia = const {},
+    String? reason,
+  }) async {
+    return submitSantriRegistrationRequest(
+      santriName: santriName,
+      requestedById: requestedById,
+      requestedByName: requestedByName,
+      requestedByRole: requestedByRole,
+      targetSurahName: targetSurahName,
+      personalia: personalia,
+      reason: reason,
+    );
+  }
+
+  @override
+  Future<ApprovalRequest> createTransferRequest({
+    required String santriId,
+    required String requestedById,
+    required String requestedByName,
+    required UserRole requestedByRole,
+    required String toMentorId,
+    String? reason,
+  }) async {
+    return submitMentorTransferRequest(
+      santriId: santriId,
+      requestedById: requestedById,
+      requestedByName: requestedByName,
+      requestedByRole: requestedByRole,
+      toMentorId: toMentorId,
+      reason: reason,
+    );
+  }
+
+  @override
+  Future<void> decideApproval(
+    String requestId, {
+    required bool approve,
+    required String approverId,
+    required String approverName,
+    String? note,
+  }) async {
+    if (approve) {
+      approveApprovalRequest(
+        requestId,
+        approverId: approverId,
+        approverName: approverName,
+        note: note,
+      );
+    } else {
+      rejectApprovalRequest(
+        requestId,
+        approverId: approverId,
+        approverName: approverName,
+        note: note,
+      );
+    }
   }
 }

@@ -1,0 +1,72 @@
+name: SmartSantren Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lumen:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.4
+        env:
+          MYSQL_DATABASE: smartsantren_lumen_test
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_DEBUG: true
+      APP_TIMEZONE: Asia/Jakarta
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: smartsantren_lumen_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      CACHE_DRIVER: array
+      API_TOKEN_EXPIRATION_MINUTES: 43200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: mbstring, pdo_mysql
+          coverage: none
+      - name: Resolve active backend
+        shell: bash
+        run: |
+          if [ -d backend_lumen ]; then
+            echo "BACKEND_DIR=backend_lumen" >> "$GITHUB_ENV"
+          else
+            echo "BACKEND_DIR=backend" >> "$GITHUB_ENV"
+          fi
+      - run: composer install --no-interaction --prefer-dist
+        working-directory: ${{ env.BACKEND_DIR }}
+      - run: php vendor/bin/phpunit --testdox
+        working-directory: ${{ env.BACKEND_DIR }}
+
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: >-
+          flutter build web --release --no-web-resources-cdn
+          --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1

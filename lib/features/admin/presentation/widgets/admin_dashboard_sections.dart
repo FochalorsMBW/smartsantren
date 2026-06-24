@@ -25,10 +25,10 @@ List<Widget> buildAdminOverviewSlivers({
 }) {
   final accessState = context.watch<AccessCubit>().state;
   final isMaintenance = accessState.maintenanceMode;
-  final unassignedCount = _overviewUnassignedCount(state.santris);
-  final pendingApprovalCount = _overviewPendingApprovalCount(state);
-  final recordsNeedCheck = _overviewRecordsNeedCheckCount(state.santris);
-  final mentorLoadAttention = _overviewMentorLoadAttentionCount(state);
+  final unassignedCount = state.unassignedSantriCount;
+  final pendingApprovalCount = state.pendingApprovalCount;
+  final recordsNeedCheck = state.recordsNeedCheckCount;
+  final mentorLoadAttention = state.mentorLoadAttentionCount;
 
   return [
     if (isMaintenance)
@@ -347,61 +347,6 @@ List<Widget> buildAdminOverviewSlivers({
       ),
     ),
   ];
-}
-
-int _overviewUnassignedCount(List<SantriModel> santris) {
-  return santris
-      .where((santri) => (santri.mentorId ?? '').trim().isEmpty)
-      .length;
-}
-
-int _overviewPendingApprovalCount(AdminLoaded state) {
-  return state.approvalRequests
-      .where((request) => request.status == ApprovalRequestStatus.pending)
-      .length;
-}
-
-int _overviewRecordsNeedCheckCount(List<SantriModel> santris) {
-  final now = DateTime.now();
-  final start = DateTime(
-    now.year,
-    now.month,
-    now.day,
-  ).subtract(const Duration(days: 6));
-
-  bool inRange(DateTime date) {
-    final normalized = DateTime(date.year, date.month, date.day);
-    return !normalized.isBefore(start);
-  }
-
-  return santris.where((santri) {
-    final hasRecentSetoran = santri.history.any((log) => inRange(log.date));
-    final hasRecentSholat = santri.sholatRecords.any(
-      (record) => inRange(record.date),
-    );
-    final hasRecentTilawah = santri.tadarusHistory.any(
-      (log) => inRange(log.date),
-    );
-    return !(hasRecentSetoran || hasRecentSholat || hasRecentTilawah);
-  }).length;
-}
-
-int _overviewMentorLoadAttentionCount(AdminLoaded state) {
-  if (state.allMentors.isEmpty) return 0;
-
-  final countByMentor = <String, int>{};
-  for (final mentor in state.allMentors) {
-    countByMentor[mentor.id] = 0;
-  }
-  for (final santri in state.santris) {
-    final mentorId = (santri.mentorId ?? '').trim();
-    if (mentorId.isEmpty || !countByMentor.containsKey(mentorId)) continue;
-    countByMentor[mentorId] = countByMentor[mentorId]! + 1;
-  }
-
-  return countByMentor.values
-      .where((count) => count == 0 || count >= 30)
-      .length;
 }
 
 List<Widget> buildAdminRekapitulasiSlivers({
@@ -2053,16 +1998,16 @@ Widget _buildRequestDetailLine(String label, String value, bool isDark) {
   );
 }
 
-void _processApprovalDecision({
+Future<void> _processApprovalDecision({
   required BuildContext context,
   required ApprovalRequest request,
   required bool approve,
-}) {
+}) async {
   final cubit = context.read<AdminCubit>();
   final success =
       approve
-          ? cubit.approveApprovalRequest(request.id)
-          : cubit.rejectApprovalRequest(request.id);
+          ? await cubit.approveApprovalRequest(request.id)
+          : await cubit.rejectApprovalRequest(request.id);
   if (!context.mounted) return;
   NotificationCubit? notificationCubit;
   try {

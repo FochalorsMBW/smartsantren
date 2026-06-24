@@ -307,11 +307,10 @@ List<Widget> buildMentorLaporanSlivers({
   required ValueChanged<String> onLaporanSegmentChanged,
   required bool isExporting,
   required VoidCallback onExportPdf,
+  void Function(SantriModel santri)? onOpenSantriDetail,
 }) {
-  final safeLaporanSegment =
-      laporanSegment == 'mingguan' || laporanSegment == 'catatan'
-          ? laporanSegment
-          : 'catatan';
+  final safeLaporanSegment = _normalizeLaporanSegment(laporanSegment);
+  final now = DateTime.now();
 
   return [
     SliverPadding(
@@ -330,7 +329,7 @@ List<Widget> buildMentorLaporanSlivers({
             ),
             const SizedBox(height: 4),
             Text(
-              'Pantau tindak lanjut dan keterisian catatan santri binaan.',
+              'Pantau tindak lanjut dan rekap catatan 7 hari terakhir.',
               style: GoogleFonts.plusJakartaSans(
                 color: AppColors.textSecondary(isDark),
                 fontSize: 13,
@@ -343,28 +342,40 @@ List<Widget> buildMentorLaporanSlivers({
               isDark: isDark,
               onChanged: onLaporanSegmentChanged,
             ),
+            const SizedBox(height: 10),
+            _MentorReportNote(isDark: isDark, accentColor: accentColor),
+            if (!isLoading && santriList.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _MentorExportButton(
+                  accentColor: accentColor,
+                  compact: false,
+                  isLoading: isExporting,
+                  onTap: onExportPdf,
+                ),
+              ),
+            ],
           ],
         ),
       ),
     ),
-    if (safeLaporanSegment == 'mingguan')
-      ..._buildMentorTindakLanjutMingguanSlivers(
+    if (safeLaporanSegment == 'tindak_lanjut')
+      ..._buildMentorTindakLanjutSlivers(
         santriList: santriList,
         isLoading: isLoading,
         isDark: isDark,
         accentColor: accentColor,
-        skipHeader: true,
+        now: now,
+        onOpenSantriDetail: onOpenSantriDetail,
       )
     else
-      ..._buildMentorCatatanIbadahSlivers(
-        context: context,
+      ..._buildMentorRekap7HariSlivers(
         santriList: santriList,
         isLoading: isLoading,
         isDark: isDark,
         accentColor: accentColor,
-        skipHeader: true,
-        isExporting: isExporting,
-        onExportPdf: onExportPdf,
+        now: now,
       ),
   ];
 }
@@ -510,41 +521,63 @@ String mentorAverageGrade(List<String> grades) {
   return 'D';
 }
 
-List<Widget> _buildMentorTindakLanjutMingguanSlivers({
+List<Widget> _buildMentorTindakLanjutSlivers({
   required List<SantriModel> santriList,
   required bool isLoading,
   required bool isDark,
   required Color accentColor,
-  bool skipHeader = false,
+  required DateTime now,
+  void Function(SantriModel santri)? onOpenSantriDetail,
 }) {
+  final summaries =
+      santriList
+          .map((santri) => _buildMentorReportSummary(santri, now))
+          .toList();
+  final followUpSummaries =
+      summaries.where((summary) => summary.needsFollowUp).toList();
+
   return [
-    if (!skipHeader)
+    if (isLoading)
+      buildMentorLoadingSliver(accentColor: accentColor, isDark: isDark)
+    else if (santriList.isEmpty)
+      SliverToBoxAdapter(
+        child: buildMentorEmptyState(
+          icon: Icons.people_outline,
+          message: 'Belum ada santri bimbingan.',
+        ),
+      )
+    else if (followUpSummaries.isEmpty)
+      SliverToBoxAdapter(
+        child: buildMentorEmptyState(
+          icon: Icons.check_circle_outline_rounded,
+          message: 'Semua catatan 7 hari sudah lengkap.',
+        ),
+      )
+    else
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        sliver: SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Ringkasan Mingguan',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  color: accentColor,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Ringkasan setoran, hafalan, dan catatan minggu ini.',
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppColors.textSecondary(isDark),
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate((context, index) {
+            return _MentorFollowUpCard(
+              summary: followUpSummaries[index],
+              isDark: isDark,
+              accentColor: accentColor,
+              onOpenSantriDetail: onOpenSantriDetail,
+            );
+          }, childCount: followUpSummaries.length),
         ),
       ),
+  ];
+}
+
+List<Widget> _buildMentorRekap7HariSlivers({
+  required List<SantriModel> santriList,
+  required bool isLoading,
+  required bool isDark,
+  required Color accentColor,
+  required DateTime now,
+}) {
+  return [
     if (isLoading)
       buildMentorLoadingSliver(accentColor: accentColor, isDark: isDark)
     else if (santriList.isEmpty)
@@ -559,114 +592,10 @@ List<Widget> _buildMentorTindakLanjutMingguanSlivers({
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate((context, index) {
-            final santri = santriList[index];
-            final weekSetoran =
-                santri.history
-                    .where(
-                      (history) =>
-                          DateTime.now().difference(history.date).inDays <= 7,
-                    )
-                    .length;
-            final sholatScore = santri.sholatProgress;
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: SolariumCard(
-                margin: EdgeInsets.zero,
-                enableBlur: false,
-                useRepaintBoundary: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        SolariumAvatar(
-                          size: 40,
-                          name: santri.name,
-                          photoUrl: santri.photoUrl,
-                          isDark: isDark,
-                          accentColor: accentColor,
-                          role: SolariumAvatarRole.santri,
-                          gender: SolariumAvatarGenderParser.fromValue(
-                            santri.personalia['gender'],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                santri.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              if (weekSetoran < 1 || sholatScore < 0.7)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: _MentorStatusBadge(
-                                    label: 'Perlu tindak lanjut',
-                                    color: Colors.orange,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          '${(santri.cumulativeProgress * 100).toInt()}% Hafalan',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            color: accentColor,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        _MentorEvalChip(
-                          label: 'Setoran',
-                          value: '$weekSetoran sesi',
-                          icon: Icons.history_edu,
-                          color: accentColor,
-                        ),
-                        const SizedBox(width: 8),
-                        _MentorEvalChip(
-                          label: 'Sholat',
-                          value: '${(sholatScore * 100).toInt()}%',
-                          icon: Icons.mosque,
-                          color: Colors.teal,
-                        ),
-                        const SizedBox(width: 8),
-                        _MentorEvalChip(
-                          label: 'Tilawah',
-                          value: '${(santri.tadarusProgress * 100).toInt()}%',
-                          icon: Icons.menu_book,
-                          color: Colors.indigo,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: santri.cumulativeProgress,
-                        backgroundColor: AppColors.accentSurface(
-                          accentColor,
-                          isDark,
-                        ),
-                        color: accentColor,
-                        minHeight: 6,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            return _MentorReportCard(
+              summary: _buildMentorReportSummary(santriList[index], now),
+              isDark: isDark,
+              accentColor: accentColor,
             );
           }, childCount: santriList.length),
         ),
@@ -674,214 +603,123 @@ List<Widget> _buildMentorTindakLanjutMingguanSlivers({
   ];
 }
 
-List<Widget> _buildMentorCatatanIbadahSlivers({
-  required BuildContext context,
-  required List<SantriModel> santriList,
-  required bool isLoading,
-  required bool isDark,
-  required Color accentColor,
-  required VoidCallback onExportPdf,
-  required bool isExporting,
-  bool skipHeader = false,
-}) {
-  return [
-    if (!skipHeader)
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        sliver: SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Catatan Ibadah',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: accentColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Keterisian ibadah dan hafalan per santri',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppColors.textSecondary(isDark),
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (!isLoading && santriList.isNotEmpty)
-                    _MentorExportButton(
-                      accentColor: accentColor,
-                      compact: true,
-                      isLoading: isExporting,
-                      onTap: onExportPdf,
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    if (skipHeader && !isLoading && santriList.isNotEmpty)
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        sliver: SliverToBoxAdapter(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: _MentorExportButton(
-              accentColor: accentColor,
-              compact: false,
-              isLoading: isExporting,
-              onTap: onExportPdf,
-            ),
-          ),
-        ),
-      ),
-    if (isLoading)
-      buildMentorLoadingSliver(accentColor: accentColor, isDark: isDark)
-    else if (santriList.isEmpty)
-      SliverToBoxAdapter(
-        child: buildMentorEmptyState(
-          icon: Icons.people_outline,
-          message: 'Belum ada santri bimbingan.',
-        ),
-      )
-    else
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            final santri = santriList[index];
-            final totalSetoran = santri.history.length;
-            final setoranStatus =
-                totalSetoran == 0 ? 'Belum tercatat' : '$totalSetoran catatan';
-            final setoranStatusColor =
-                totalSetoran == 0 ? Colors.orange : accentColor;
-            final sholatTotal = santri.totalSholatCompleted;
-            final sholatMax = santri.totalSholatTracked;
-            final sholatPct =
-                sholatMax == 0 ? 0 : ((sholatTotal / sholatMax) * 100).round();
+String _normalizeLaporanSegment(String segment) {
+  switch (segment) {
+    case 'rekap_7_hari':
+    case 'catatan':
+      return 'rekap_7_hari';
+    case 'tindak_lanjut':
+    case 'mingguan':
+    default:
+      return 'tindak_lanjut';
+  }
+}
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: SolariumCard(
-                margin: EdgeInsets.zero,
-                enableBlur: false,
-                useRepaintBoundary: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        SolariumAvatar(
-                          size: 44,
-                          name: santri.name,
-                          photoUrl: santri.photoUrl,
-                          isDark: isDark,
-                          accentColor: accentColor,
-                          role: SolariumAvatarRole.santri,
-                          gender: SolariumAvatarGenderParser.fromValue(
-                            santri.personalia['gender'],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                santri.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                ),
-                              ),
-                              Text(
-                                santri.progressList.isNotEmpty
-                                    ? 'Target: ${santri.progressList.first.surahName}'
-                                    : 'Target: -',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary(isDark),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: setoranStatusColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            setoranStatus,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                              color: setoranStatusColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    const Divider(height: 1),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        _MentorCatatanStat(
-                          label: 'Hafalan',
-                          value:
-                              '${(santri.cumulativeProgress * 100).toInt()}%',
-                          color: accentColor,
-                        ),
-                        _MentorCatatanStat(
-                          label: 'Setoran',
-                          value: '$totalSetoran sesi',
-                          color: accentColor,
-                        ),
-                        _MentorCatatanStat(
-                          label: 'Sholat',
-                          value: '$sholatPct%',
-                          color: Colors.teal,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: santri.cumulativeProgress,
-                        backgroundColor: AppColors.accentSurface(
-                          accentColor,
-                          isDark,
-                        ),
-                        color: accentColor,
-                        minHeight: 6,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }, childCount: santriList.length),
-        ),
-      ),
-  ];
+_MentorReportSummary _buildMentorReportSummary(
+  SantriModel santri,
+  DateTime now,
+) {
+  final activeTarget = _activeSurahProgress(santri);
+  final targetProgress =
+      (activeTarget?.progress.clamp(0.0, 1.0) ?? 0.0).toDouble();
+  final targetLabel = activeTarget?.formattedProgress ?? '-';
+  final targetName = activeTarget?.surahName ?? 'Belum ada target';
+  final setoran7Hari =
+      santri.history.where((log) => _isInLastSevenDays(log.date, now)).length;
+  final tilawahAyat7Hari = santri.tadarusHistory
+      .where((log) => _isInLastSevenDays(log.date, now))
+      .fold<int>(0, (sum, log) => sum + log.ayat);
+  final wajibRecords7Hari =
+      santri.sholatRecords
+          .where(
+            (record) =>
+                record.trackingType == SholatRecord.trackingTypeWajib &&
+                _isInLastSevenDays(record.date, now),
+          )
+          .toList();
+  final sholatCompleteDays7Hari =
+      wajibRecords7Hari
+          .where(
+            (record) =>
+                record.trackedCount > 0 &&
+                record.completedCount >= record.trackedCount,
+          )
+          .map((record) => _dateOnly(record.date))
+          .toSet()
+          .length;
+  final hasIncompleteSholat = wajibRecords7Hari.any(
+    (record) =>
+        record.trackedCount > 0 && record.completedCount < record.trackedCount,
+  );
+
+  String followUpReason = 'Lengkap 7 hari';
+  if (setoran7Hari == 0) {
+    followUpReason = 'Belum ada setoran';
+  } else if (tilawahAyat7Hari == 0) {
+    followUpReason = 'Tilawah belum dicatat';
+  } else if (sholatCompleteDays7Hari == 0) {
+    followUpReason = 'Sholat belum dicatat';
+  } else if (sholatCompleteDays7Hari < 7 || hasIncompleteSholat) {
+    followUpReason = 'Sholat belum lengkap';
+  }
+
+  return _MentorReportSummary(
+    santri: santri,
+    activeTargetName: targetName,
+    activeTargetLabel: targetLabel,
+    activeTargetProgress: targetProgress,
+    setoran7Hari: setoran7Hari,
+    tilawahAyat7Hari: tilawahAyat7Hari,
+    sholatDays7Hari: sholatCompleteDays7Hari,
+    needsFollowUp: followUpReason != 'Lengkap 7 hari',
+    followUpReason: followUpReason,
+  );
+}
+
+SurahProgress? _activeSurahProgress(SantriModel santri) {
+  if (santri.progressList.isEmpty) return null;
+  for (final progress in santri.progressList) {
+    if (!progress.isCompleted) return progress;
+  }
+  return santri.progressList.last;
+}
+
+bool _isInLastSevenDays(DateTime date, DateTime now) {
+  final day = _dateOnly(date);
+  final today = _dateOnly(now);
+  final start = today.subtract(const Duration(days: 6));
+  return !day.isBefore(start) && !day.isAfter(today);
+}
+
+DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+Color _followUpColor(String reason) {
+  if (reason.contains('setoran')) return Colors.orange;
+  if (reason.contains('Tilawah')) return Colors.indigo;
+  if (reason.contains('Sholat')) return Colors.teal;
+  return Colors.green;
+}
+
+IconData _followUpIcon(String reason) {
+  if (reason.contains('setoran')) return Icons.history_edu_rounded;
+  if (reason.contains('Tilawah')) return Icons.menu_book_rounded;
+  if (reason.contains('Sholat')) return Icons.mosque_rounded;
+  return Icons.check_circle_rounded;
+}
+
+String _followUpDescription(_MentorReportSummary summary) {
+  switch (summary.followUpReason) {
+    case 'Belum ada setoran':
+      return 'Belum ada sesi setoran hafalan dalam 7 hari. Prioritaskan pengecekan hafalan target aktif.';
+    case 'Tilawah belum dicatat':
+      return 'Setoran sudah tercatat, tetapi tilawah 7 hari belum masuk. Lengkapi catatan bacaan harian santri.';
+    case 'Sholat belum dicatat':
+      return 'Belum ada catatan sholat wajib lengkap dalam 7 hari. Cek input sholat wajib bersama santri binaan.';
+    case 'Sholat belum lengkap':
+      return 'Ada catatan sholat wajib, tetapi belum lengkap untuk periode 7 hari. Lengkapi hari yang belum tercatat.';
+    default:
+      return 'Catatan utama 7 hari terakhir sudah terbaca lengkap.';
+  }
 }
 
 int _countSetoranMingguIni(List<SantriModel> santriList) {
@@ -1146,16 +984,220 @@ class _MentorStatusBadge extends StatelessWidget {
   }
 }
 
-class _MentorEvalChip extends StatelessWidget {
+class _MentorReportSummary {
+  final SantriModel santri;
+  final String activeTargetName;
+  final String activeTargetLabel;
+  final double activeTargetProgress;
+  final int setoran7Hari;
+  final int tilawahAyat7Hari;
+  final int sholatDays7Hari;
+  final bool needsFollowUp;
+  final String followUpReason;
+
+  const _MentorReportSummary({
+    required this.santri,
+    required this.activeTargetName,
+    required this.activeTargetLabel,
+    required this.activeTargetProgress,
+    required this.setoran7Hari,
+    required this.tilawahAyat7Hari,
+    required this.sholatDays7Hari,
+    required this.needsFollowUp,
+    required this.followUpReason,
+  });
+}
+
+class _MentorReportNote extends StatelessWidget {
+  final bool isDark;
+  final Color accentColor;
+
+  const _MentorReportNote({required this.isDark, required this.accentColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return SolariumCard(
+      margin: EdgeInsets.zero,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      borderRadius: 14,
+      glassVariant: SolariumGlassVariant.control,
+      enableBlur: false,
+      shadows: const [],
+      child: Row(
+        children: [
+          Icon(Icons.info_outline_rounded, size: 17, color: accentColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Rekap ini membaca catatan 7 hari terakhir, bukan penilaian kualitas ibadah santri.',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11.5,
+                height: 1.35,
+                color: AppColors.textSecondary(isDark),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MentorFollowUpCard extends StatelessWidget {
+  final _MentorReportSummary summary;
+  final bool isDark;
+  final Color accentColor;
+  final void Function(SantriModel santri)? onOpenSantriDetail;
+
+  const _MentorFollowUpCard({
+    required this.summary,
+    required this.isDark,
+    required this.accentColor,
+    this.onOpenSantriDetail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final reasonColor = _followUpColor(summary.followUpReason);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SolariumCard(
+        margin: EdgeInsets.zero,
+        padding: const EdgeInsets.all(14),
+        borderRadius: 18,
+        enableBlur: false,
+        useRepaintBoundary: true,
+        onTap:
+            onOpenSantriDetail == null
+                ? null
+                : () => onOpenSantriDetail!(summary.santri),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: reasonColor.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    _followUpIcon(summary.followUpReason),
+                    color: reasonColor,
+                    size: 19,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        summary.followUpReason,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                          color: reasonColor,
+                        ),
+                      ),
+                      Text(
+                        summary.santri.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: AppColors.textPrimary(isDark),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onOpenSantriDetail != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentSurface(accentColor, isDark),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Buka Detail',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: accentColor,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: accentColor,
+                          size: 16,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _followUpDescription(summary),
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                height: 1.35,
+                color: AppColors.textSecondary(isDark),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _MentorFollowUpMiniMetric(
+                  label: 'Setoran',
+                  value: '${summary.setoran7Hari} sesi',
+                  color: accentColor,
+                ),
+                _MentorFollowUpMiniMetric(
+                  label: 'Tilawah',
+                  value: '${summary.tilawahAyat7Hari} ayat',
+                  color: Colors.indigo,
+                ),
+                _MentorFollowUpMiniMetric(
+                  label: 'Sholat',
+                  value: '${summary.sholatDays7Hari}/7 hari',
+                  color: Colors.teal,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MentorFollowUpMiniMetric extends StatelessWidget {
   final String label;
   final String value;
-  final IconData icon;
   final Color color;
 
-  const _MentorEvalChip({
+  const _MentorFollowUpMiniMetric({
     required this.label,
     required this.value,
-    required this.icon,
     required this.color,
   });
 
@@ -1163,45 +1205,250 @@ class _MentorEvalChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.14 : 0.09),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        '$label: $value',
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: color,
         ),
-        child: Row(
+      ),
+    );
+  }
+}
+
+class _MentorReportCard extends StatelessWidget {
+  final _MentorReportSummary summary;
+  final bool isDark;
+  final Color accentColor;
+
+  const _MentorReportCard({
+    required this.summary,
+    required this.isDark,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = summary.needsFollowUp ? Colors.orange : accentColor;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: SolariumCard(
+        margin: EdgeInsets.zero,
+        enableBlur: false,
+        useRepaintBoundary: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            Row(
+              children: [
+                SolariumAvatar(
+                  size: 44,
+                  name: summary.santri.name,
+                  photoUrl: summary.santri.photoUrl,
+                  isDark: isDark,
+                  accentColor: accentColor,
+                  role: SolariumAvatarRole.santri,
+                  gender: SolariumAvatarGenderParser.fromValue(
+                    summary.santri.personalia['gender'],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        summary.santri.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      Text(
+                        'Target: ${summary.activeTargetName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: AppColors.textSecondary(isDark),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    summary.followUpReason,
                     style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      color: color,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                      color:
+                          statusColor == Colors.orange
+                              ? Colors.orange.shade800
+                              : statusColor,
                     ),
                   ),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10,
-                      color: AppColors.textSecondary(isDark),
-                    ),
-                  ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _MentorReportMetricGrid(
+              metrics: [
+                _MentorReportMetricData(
+                  label: 'Hafalan',
+                  value: summary.activeTargetLabel,
+                  icon: Icons.auto_stories_rounded,
+                  color: accentColor,
+                ),
+                _MentorReportMetricData(
+                  label: 'Setoran 7 Hari',
+                  value: '${summary.setoran7Hari} sesi',
+                  icon: Icons.history_edu_rounded,
+                  color: accentColor,
+                ),
+                _MentorReportMetricData(
+                  label: 'Tilawah 7 Hari',
+                  value: '${summary.tilawahAyat7Hari} ayat',
+                  icon: Icons.menu_book_rounded,
+                  color: Colors.indigo,
+                ),
+                _MentorReportMetricData(
+                  label: 'Sholat 7 Hari',
+                  value: '${summary.sholatDays7Hari}/7 hari',
+                  icon: Icons.mosque_rounded,
+                  color: Colors.teal,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: summary.activeTargetProgress,
+                backgroundColor: AppColors.accentSurface(accentColor, isDark),
+                color: accentColor,
+                minHeight: 6,
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MentorReportMetricData {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  const _MentorReportMetricData({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+}
+
+class _MentorReportMetricGrid extends StatelessWidget {
+  final List<_MentorReportMetricData> metrics;
+
+  const _MentorReportMetricGrid({required this.metrics});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 8.0;
+        final columns = constraints.maxWidth >= 620 ? 4 : 2;
+        final itemWidth =
+            (constraints.maxWidth - (spacing * (columns - 1))) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children:
+              metrics
+                  .map(
+                    (metric) => SizedBox(
+                      width: itemWidth,
+                      child: _MentorReportMetric(metric: metric),
+                    ),
+                  )
+                  .toList(),
+        );
+      },
+    );
+  }
+}
+
+class _MentorReportMetric extends StatelessWidget {
+  final _MentorReportMetricData metric;
+
+  const _MentorReportMetric({required this.metric});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: metric.color.withValues(alpha: isDark ? 0.16 : 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(metric.icon, size: 15, color: metric.color),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  metric.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    color: metric.color,
+                  ),
+                ),
+                Text(
+                  metric.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9.5,
+                    color: AppColors.textSecondary(isDark),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1232,21 +1479,21 @@ class _MentorLaporanSegmentSwitch extends StatelessWidget {
       child: Row(
         children: [
           _MentorLaporanSegmentOption(
-            label: 'Minggu ini',
+            label: 'Tindak Lanjut',
             icon: Icons.pending_actions_rounded,
-            selected: selected == 'mingguan',
+            selected: selected == 'tindak_lanjut',
             accentColor: accentColor,
             isDark: isDark,
-            onTap: () => onChanged('mingguan'),
+            onTap: () => onChanged('tindak_lanjut'),
           ),
           const SizedBox(width: 4),
           _MentorLaporanSegmentOption(
-            label: 'Catatan',
+            label: 'Rekap 7 Hari',
             icon: Icons.assignment_turned_in_rounded,
-            selected: selected == 'catatan',
+            selected: selected == 'rekap_7_hari',
             accentColor: accentColor,
             isDark: isDark,
-            onTap: () => onChanged('catatan'),
+            onTap: () => onChanged('rekap_7_hari'),
           ),
         ],
       ),
@@ -1384,45 +1631,6 @@ class _MentorExportButton extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _MentorCatatanStat extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-
-  const _MentorCatatanStat({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: GoogleFonts.plusJakartaSans(
-              fontWeight: FontWeight.w800,
-              fontSize: 18,
-              color: color,
-            ),
-          ),
-          Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              color: AppColors.textSecondary(isDark),
-            ),
-          ),
-        ],
       ),
     );
   }

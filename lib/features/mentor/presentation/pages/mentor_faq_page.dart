@@ -54,9 +54,9 @@ class _MentorFaqPageState extends State<MentorFaqPage> {
       ),
       _FaqItem(
         category: 'Evaluasi',
-        question: 'Kapan evaluasi mingguan muncul dan apa fungsinya?',
+        question: 'Apa fungsi laporan tindak lanjut?',
         answer:
-            'Ringkasan Mingguan digunakan untuk melihat catatan bimbingan selama sepekan. Data ini menjadi landasan tindak lanjut mentor dan laporan ke Admin Pesantren.',
+            'Laporan Tindak Lanjut membaca catatan 7 hari terakhir untuk melihat santri yang belum memiliki setoran, tilawah, atau catatan sholat wajib yang lengkap.',
         icon: Icons.pending_actions_rounded,
         color: Colors.purple,
       ),

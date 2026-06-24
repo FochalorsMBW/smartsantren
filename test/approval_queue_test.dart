@@ -77,7 +77,7 @@ void main() {
     final loadedBeforeApproval = adminCubit.state as AdminLoaded;
     expect(loadedBeforeApproval.approvalRequests, hasLength(1));
 
-    final approved = adminCubit.approveApprovalRequest(request.id);
+    final approved = await adminCubit.approveApprovalRequest(request.id);
 
     expect(approved, isTrue);
     final createdSantri = repository.getSantriById(request.santriId);
@@ -133,7 +133,7 @@ void main() {
     expect(request.fromMentorId, sourceMentor.id);
     expect(request.toMentorId, targetMentor.id);
 
-    final approved = adminCubit.approveApprovalRequest(request.id);
+    final approved = await adminCubit.approveApprovalRequest(request.id);
 
     expect(approved, isTrue);
     expect(repository.getSantriById(santri.id)!.mentorId, targetMentor.id);
